@@ -80,7 +80,14 @@ export default function Dashboard() {
       setPushEnabled(true);
       toast.success('Push notifications enabled! You will be alerted even if your phone is locked or in another app.');
     } catch (err) {
-      toast.error(err.message || 'Could not enable push notifications');
+      if (err.message === 'IOS_NEEDS_HOME_SCREEN') {
+        toast(
+          'On iPhone/iPad: tap Share (↑) → "Add to Home Screen", open Requestly from your Home Screen, then tap Enable Push Alerts.',
+          { icon: '📱', duration: 8000 }
+        );
+      } else {
+        toast.error(err.message || 'Could not enable push notifications', { duration: 6000 });
+      }
     }
   };
 

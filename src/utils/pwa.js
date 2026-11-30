@@ -28,9 +28,27 @@ export async function registerServiceWorker() {
   }
 }
 
+export function isIosDevice() {
+  if (typeof navigator === 'undefined') return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+export function isStandalonePwa() {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.navigator?.standalone === true
+  );
+}
+
 export async function subscribeToPushNotifications(bandId) {
+  if (isIosDevice() && !isStandalonePwa()) {
+    throw new Error('IOS_NEEDS_HOME_SCREEN');
+  }
+
   if (!('Notification' in window) || !('serviceWorker' in navigator)) {
-    throw new Error('Push notifications are not supported in this browser.');
+    throw new Error('Push notifications require HTTPS and a supported browser (or Add to Home Screen on iPhone/iPad).');
   }
 
   const permission = await Notification.requestPermission();
