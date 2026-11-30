@@ -177,7 +177,7 @@ export default function Landing() {
                     <div>
                       <h4 style={{ fontSize: '1.05rem', marginBottom: '0.2rem' }}>Fan Pays All Fees</h4>
                       <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                        If a song is $10 and the fan adds a $5 tip, you get $15. The Stripe processing fee is transparently added on the fan's receipt.
+                        If a song is $10 and the fan adds a $5 tip, you keep 100% ($15). Requestly charges a transparent fan-covered fee of <strong style={{ color: '#fff' }}>$2 flat or 10% above $20</strong> (plus Stripe processing) on the fan&apos;s receipt.
                       </p>
                     </div>
                   </div>
@@ -297,7 +297,7 @@ export default function Landing() {
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>
-                      Fan-Covered Fee (10% above $20)
+                      Fan-Covered Fee ($2 flat or 10% above $20)
                     </span>
                     <span style={{ fontSize: '1.05rem', color: '#60a5fa', fontWeight: 700 }}>$2.50</span>
                   </div>
