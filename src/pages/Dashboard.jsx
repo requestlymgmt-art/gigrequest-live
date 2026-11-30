@@ -20,7 +20,9 @@ import {
   MessageSquare,
   AlertCircle,
   Calendar,
-  BarChart3
+  BarChart3,
+  Bell,
+  Download
 } from 'lucide-react';
 import { supabase, DEMO_BAND_ID } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -28,12 +30,14 @@ import { captureStripePayment, cancelStripePayment } from '../lib/stripe';
 import SongArtwork from '../components/common/SongArtwork';
 import StartEventModal from '../components/events/StartEventModal';
 import EventSummaryModal from '../components/events/EventSummaryModal';
+import VenueStagePanel from '../components/venue/VenueStagePanel';
 import { useEventTimer } from '../hooks/useEventTimer';
+import { subscribeToPushNotifications, showLocalPushNotification } from '../utils/pwa';
 import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 
 export default function Dashboard() {
-  const { profile, bandId, updateProfile } = useAuth();
+  const { profile, bandId, updateProfile, refreshProfile } = useAuth();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -50,6 +54,45 @@ export default function Dashboard() {
   const [summaryEvent, setSummaryEvent] = useState(null);
   const [summaryRequests, setSummaryRequests] = useState([]);
   const [endingEvent, setEndingEvent] = useState(false);
+
+  // PWA & Push Notification states
+  const [pushEnabled, setPushEnabled] = useState(() => {
+    try {
+      return typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    } catch {
+      return false;
+    }
+  });
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
+
+  const handleEnablePush = async () => {
+    try {
+      await subscribeToPushNotifications(effectiveBandId);
+      setPushEnabled(true);
+      toast.success('Push notifications enabled! You will be alerted even if your phone is locked or in another app.');
+    } catch (err) {
+      toast.error(err.message || 'Could not enable push notifications');
+    }
+  };
+
+  const handleInstallPwa = async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') {
+      toast.success('Requestly installed as an app!');
+    }
+    setDeferredInstallPrompt(null);
+  };
 
   // Trigger Start Event modal from navbar navigation or custom event
   useEffect(() => {
@@ -168,6 +211,11 @@ export default function Dashboard() {
               toast.success(`🎵 New request: ${payload.new.song_title} from ${payload.new.fan_name}!`, {
                 duration: 5000,
               });
+              showLocalPushNotification(
+                `🎵 New Request: ${payload.new.song_title}`,
+                `${payload.new.fan_name || 'A fan'} paid +$${((Number(payload.new.song_price) || 0) + (Number(payload.new.tip_amount) || 0)).toFixed(2)}`,
+                '/dashboard'
+              );
             }
           } else if (payload.eventType === 'UPDATE') {
             setRequests((prev) => {
@@ -184,6 +232,11 @@ export default function Dashboard() {
                 toast.success(`🎵 New request: ${payload.new.song_title} from ${payload.new.fan_name}!`, {
                   duration: 5000,
                 });
+                showLocalPushNotification(
+                  `🎵 New Request: ${payload.new.song_title}`,
+                  `${payload.new.fan_name || 'A fan'} paid +$${((Number(payload.new.song_price) || 0) + (Number(payload.new.tip_amount) || 0)).toFixed(2)}`,
+                  '/dashboard'
+                );
                 return [payload.new, ...prev];
               }
 
@@ -491,6 +544,30 @@ export default function Dashboard() {
         {/* Action Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
           <button
+            onClick={handleEnablePush}
+            className="btn btn-outline btn-sm"
+            style={{
+              borderColor: pushEnabled ? 'rgba(16, 185, 129, 0.4)' : 'rgba(245, 158, 11, 0.45)',
+              color: pushEnabled ? '#34d399' : '#fbbf24',
+            }}
+            title="Receive push alerts even when phone is locked or in another app"
+          >
+            <Bell size={16} />
+            <span>{pushEnabled ? 'Push Alerts On' : 'Enable Push Alerts'}</span>
+          </button>
+
+          {deferredInstallPrompt && (
+            <button
+              onClick={handleInstallPwa}
+              className="btn btn-outline btn-sm"
+              style={{ borderColor: 'rgba(59, 130, 246, 0.45)', color: '#60a5fa' }}
+            >
+              <Download size={16} />
+              <span>Install App</span>
+            </button>
+          )}
+
+          <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className="btn btn-outline btn-sm"
             title={soundEnabled ? 'Mute new request chime' : 'Enable new request chime'}
@@ -516,6 +593,15 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* Venue Stage Hub (for Venue Profiles) OR Venue PIN Check-In (for Performers) */}
+      <VenueStagePanel
+        profile={profile}
+        effectiveBandId={effectiveBandId}
+        onProfileRefresh={refreshProfile}
+      />
+
+      {profile?.profile_type !== 'venue' && (
+        <>
       {/* Filter Tabs & Search */}
       <div style={{
         display: 'flex',
@@ -1163,6 +1249,8 @@ export default function Dashboard() {
           </span>
         </div>
       </div>
+        </>
+      )}
 
       {/* Start Live Event Modal */}
       <StartEventModal

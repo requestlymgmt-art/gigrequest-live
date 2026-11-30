@@ -20,7 +20,8 @@
     "react-easy-crop": "^5.5.7",
     "react-hot-toast": "^2.6.0",
     "react-router-dom": "^7.15.1",
-    "stripe": "^23.1.0"
+    "stripe": "^23.1.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

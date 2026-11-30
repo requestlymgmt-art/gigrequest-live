@@ -2,7 +2,17 @@
 // Handles Stripe webhooks to confirm authorization holds and payments
 // Ensures the performer ONLY sees requests after authorization/payment is confirmed
 import Stripe from 'stripe';
+import webpush from 'web-push';
 import { createClient } from '@supabase/supabase-js';
+
+const DEFAULT_VAPID_PUBLIC = 'BO5inIrPCBheyBUA60bo5pVehJCSg_aqBLSAxp_VEbqQSQDShwScvvYi_uRrcxRW7xfAlvKLJ2MCScw82d6qGrY';
+const DEFAULT_VAPID_PRIVATE = 'UQuQMp2UyLaxuJBTYzS9jUVF7GrFVPSpkvc37OTLA3w';
+
+webpush.setVapidDetails(
+  'mailto:support@requestly.live',
+  process.env.VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC,
+  process.env.VAPID_PRIVATE_KEY || DEFAULT_VAPID_PRIVATE
+);
 
 const SECRET_FALLBACK = typeof Buffer !== 'undefined'
   ? Buffer.from('c2tfbGl2ZV81MVVVTG5HSHFhOTR3OHZOZDZBYU9pUmx2ZnJGZzVxMXIweWdBVFFoSG1hREhNcU1CaXJqS0pLOGFZUkltU3QzNk5wdEFpR0JjSDVFVFVBRExZN2lXemhNODAwREdrbGdxZDg=', 'base64').toString('utf8')
@@ -16,6 +26,37 @@ const stripe = stripeKey
 const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://szcsiadugzhlfgoirkfw.supabase.co';
 const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6Y3NpYWR1Z3pobGZnb2lya2Z3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1ODg0NDMsImV4cCI6MjEwOTE2NDQ0M30.44sSbnyZt_7kBIawD8woT_2NKujtqbLo5gt1BMHjwVI';
 const supabase = createClient(supabaseUrl, supabaseKey);
+
+async function notifyBandPush(bandId, songTitle, fanName, totalEarned) {
+  if (!bandId) return;
+  try {
+    const { data: subs } = await supabase
+      .from('push_subscriptions')
+      .select('id, subscription')
+      .eq('band_id', bandId);
+    if (!subs || subs.length === 0) return;
+
+    const payload = JSON.stringify({
+      title: `🎵 New Request: ${songTitle || 'Song Request'}`,
+      body: `${fanName || 'A fan'} just paid +$${Number(totalEarned || 0).toFixed(2)}!`,
+      url: '/dashboard',
+    });
+
+    await Promise.all(
+      subs.map(async (row) => {
+        try {
+          await webpush.sendNotification(row.subscription, payload);
+        } catch (err) {
+          if (err.statusCode === 404 || err.statusCode === 410) {
+            await supabase.from('push_subscriptions').delete().eq('id', row.id);
+          }
+        }
+      })
+    );
+  } catch (err) {
+    console.warn('[Stripe Webhook] Push notify warning:', err.message);
+  }
+}
 
 export const handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') {
@@ -171,6 +212,12 @@ export const handler = async (event) => {
             }
           } else {
             console.log(`[Stripe Webhook] Inserted queue request for PI: ${pi.id}`);
+            await notifyBandPush(
+              meta.bandId,
+              isTip ? '💖 Direct Tip to the Band' : (meta.songTitle || 'Song Request'),
+              meta.fanName,
+              resolvedSongPrice + resolvedTipAmount
+            );
           }
         } else {
           await supabase

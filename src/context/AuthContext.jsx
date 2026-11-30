@@ -108,8 +108,9 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const signUp = async (email, password, bandName, slug) => {
+  const signUp = async (email, password, bandName, slug, profileType = 'band') => {
     const cleanSlug = slug.toLowerCase().trim().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-');
+    const generatedPin = profileType === 'venue' ? String(Math.floor(1000 + Math.random() * 9000)) : '';
     
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -118,6 +119,7 @@ export function AuthProvider({ children }) {
         data: {
           band_name: bandName,
           slug: cleanSlug,
+          profile_type: profileType,
         },
       },
     });
@@ -125,21 +127,38 @@ export function AuthProvider({ children }) {
 
     if (data.user) {
       // Create profile row in Supabase
-      const { data: newProfile, error: profError } = await supabase
+      const basePayload = {
+        user_id: data.user.id,
+        band_name: bandName,
+        slug: cleanSlug,
+        bio: profileType === 'venue' ? 'Live music venue hosting rotating performers.' : 'Live band taking song requests & tips.',
+        genre: profileType === 'venue' ? 'Live Venue' : 'Live Music',
+        accepting_requests: true,
+        default_min_tip: 5.00,
+        allow_custom_song_requests: true,
+        custom_request_price: 10.00,
+      };
+
+      let { data: newProfile, error: profError } = await supabase
         .from('profiles')
         .insert({
-          user_id: data.user.id,
-          band_name: bandName,
-          slug: cleanSlug,
-          bio: 'Live band taking song requests & tips.',
-          genre: 'Live Music',
-          accepting_requests: true,
-          default_min_tip: 5.00,
-          allow_custom_song_requests: true,
-          custom_request_price: 10.00,
+          ...basePayload,
+          profile_type: profileType,
+          venue_pin: generatedPin,
         })
         .select()
         .single();
+
+      // Graceful fallback if venue columns have not been migrated in Supabase yet
+      if (profError && profError.message?.toLowerCase().includes('column')) {
+        const retry = await supabase
+          .from('profiles')
+          .insert(basePayload)
+          .select()
+          .single();
+        newProfile = retry.data;
+        profError = retry.error;
+      }
 
       if (profError) {
         console.error('Error creating profile row:', profError);

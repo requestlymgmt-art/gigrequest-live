@@ -92,9 +92,15 @@ export const handler = async (event) => {
         };
       }
 
-      // Check destination account capabilities first
+      // Check destination account capabilities and bank status
       const acct = await stripe.accounts.retrieve(destinationAccountId);
-      if (!acct.capabilities?.transfers || acct.capabilities.transfers !== 'active') {
+      const hasExternalAccount = Boolean(
+        (acct.external_accounts?.data && acct.external_accounts.data.length > 0) ||
+        (acct.external_accounts?.total_count && acct.external_accounts.total_count > 0)
+      );
+      const transfersActive = acct.capabilities?.transfers === 'active';
+
+      if (!transfersActive && !acct.payouts_enabled && !hasExternalAccount) {
         return {
           statusCode: 400,
           headers,
@@ -105,7 +111,18 @@ export const handler = async (event) => {
         };
       }
 
-      // Create Stripe transfer
+      // If bank is connected / payouts enabled but transfers capability wasn't active yet, request it before attempting transfer
+      if (!transfersActive) {
+        try {
+          await stripe.accounts.update(destinationAccountId, {
+            capabilities: { transfers: { requested: true } },
+          });
+        } catch (capErr) {
+          console.warn('Could not auto-request transfers capability:', capErr.message);
+        }
+      }
+
+      // Create Stripe transfer (let Stripe return any real balance or capability error directly)
       const transfer = await stripe.transfers.create({
         amount: amountCents,
         currency: 'usd',

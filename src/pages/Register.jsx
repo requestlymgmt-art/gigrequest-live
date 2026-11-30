@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Radio, Music2, ArrowRight, Sparkles } from 'lucide-react';
+import { Radio, Music2, ArrowRight, Sparkles, Building2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 
@@ -8,6 +8,7 @@ export default function Register() {
   const { signUp, enterDemoMode } = useAuth();
   const navigate = useNavigate();
 
+  const [profileType, setProfileType] = useState('band');
   const [bandName, setBandName] = useState('');
   const [slug, setSlug] = useState('');
   const [email, setEmail] = useState('');
@@ -24,13 +25,13 @@ export default function Register() {
   const handleRegister = async (e) => {
     e.preventDefault();
     if (!bandName.trim() || !slug.trim()) {
-      toast.error('Please enter your band name and URL slug');
+      toast.error(profileType === 'venue' ? 'Please enter your venue name and URL slug' : 'Please enter your band name and URL slug');
       return;
     }
     setLoading(true);
     try {
-      await signUp(email, password, bandName.trim(), slug.trim());
-      toast.success('Band profile created! Welcome to Requestly!');
+      await signUp(email, password, bandName.trim(), slug.trim(), profileType);
+      toast.success(profileType === 'venue' ? 'Venue profile created! Your stage QR & PIN are ready.' : 'Band profile created! Welcome to Requestly!');
       navigate('/dashboard');
     } catch (err) {
       console.error('Registration error:', err);
@@ -70,18 +71,44 @@ export default function Register() {
           }}>
             <Radio size={24} />
           </div>
-          <h2 style={{ fontSize: '1.85rem', marginBottom: '0.35rem' }}>Create Band Account</h2>
+          <h2 style={{ fontSize: '1.85rem', marginBottom: '0.35rem' }}>
+            {profileType === 'venue' ? 'Create Venue Account' : 'Create Band Account'}
+          </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            Set your setlist, connect Stripe, and start taking paid requests.
+            {profileType === 'venue'
+              ? 'Get 1 permanent venue QR code and assign performers via PIN.'
+              : 'Set your setlist, connect Stripe, and start taking paid requests.'}
           </p>
+        </div>
+
+        {/* Account Type Switcher: Band vs Venue */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginBottom: '1.25rem' }}>
+          <button
+            type="button"
+            onClick={() => setProfileType('band')}
+            className={profileType === 'band' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'}
+            style={{ justifyContent: 'center', padding: '0.65rem' }}
+          >
+            <Music2 size={15} />
+            <span>Band / Performer</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setProfileType('venue')}
+            className={profileType === 'venue' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'}
+            style={{ justifyContent: 'center', padding: '0.65rem' }}
+          >
+            <Building2 size={15} />
+            <span>Venue / Stage</span>
+          </button>
         </div>
 
         <form onSubmit={handleRegister}>
           <div style={{ marginBottom: '1rem' }}>
-            <label className="label">Band or Artist Name *</label>
+            <label className="label">{profileType === 'venue' ? 'Venue Name *' : 'Band or Artist Name *'}</label>
             <input
               type="text"
-              placeholder="e.g. Neon Velvet, The Groove Band"
+              placeholder={profileType === 'venue' ? 'e.g. The Blue Note Lounge' : 'e.g. Neon Velvet, The Groove Band'}
               value={bandName}
               onChange={(e) => handleBandNameChange(e.target.value)}
               className="input-field"

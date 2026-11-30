@@ -29,7 +29,8 @@ import {
   Building2,
   Tv,
   ArrowRight,
-  Key
+  Key,
+  Trash2
 } from 'lucide-react';
 import { supabase, DEMO_BAND_ID, DEMO_BAND_SLUG } from '../lib/supabase';
 import SongArtwork from '../components/common/SongArtwork';
@@ -92,6 +93,10 @@ export default function AdminDashboard() {
   const [bands, setBands] = useState([]);
   const [requests, setRequests] = useState([]);
   const [events, setEvents] = useState([]);
+
+  // Delete Band Profile Confirmation Modal States
+  const [deleteConfirmBand, setDeleteConfirmBand] = useState(null);
+  const [deletingBand, setDeletingBand] = useState(false);
 
   // Active view tab: 'overview', 'bands', 'requests', 'nights'
   const [activeTab, setActiveTab] = useState('overview');
@@ -195,6 +200,31 @@ export default function AdminDashboard() {
       sessionStorage.removeItem('requestly_admin_auth');
     } catch {}
     setIsAuthenticated(false);
+  };
+
+  // Delete Band Profile (after confirmation modal)
+  const handleDeleteBandProfile = async () => {
+    if (!deleteConfirmBand) return;
+    setDeletingBand(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', deleteConfirmBand.id);
+
+      if (error) throw error;
+
+      setBands((prev) => prev.filter((b) => b.id !== deleteConfirmBand.id));
+      setRequests((prev) => prev.filter((r) => r.band_id !== deleteConfirmBand.id));
+      setEvents((prev) => prev.filter((e) => e.band_id !== deleteConfirmBand.id));
+      toast.success(`Deleted profile "${deleteConfirmBand.band_name}"`);
+      setDeleteConfirmBand(null);
+    } catch (err) {
+      console.error('Delete profile error:', err);
+      toast.error(err.message || 'Could not delete profile. Check Supabase delete policy.');
+    } finally {
+      setDeletingBand(false);
+    }
   };
 
   // Fetch all platform data
@@ -917,7 +947,7 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  {/* Quick Links */}
+                  {/* Quick Links & Admin Actions */}
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                     <Link
                       to={`/live/${band.slug}`}
@@ -928,6 +958,20 @@ export default function AdminDashboard() {
                       <ExternalLink size={14} />
                       <span>Fan Page</span>
                     </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeleteConfirmBand(band)}
+                      className="btn btn-outline btn-sm"
+                      title="Delete band profile"
+                      style={{
+                        borderColor: 'rgba(239, 68, 68, 0.4)',
+                        color: '#f87171',
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      <span>Delete</span>
+                    </button>
                   </div>
                 </div>
               ))}
@@ -1293,6 +1337,84 @@ export default function AdminDashboard() {
                 Cancel
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Band Profile Confirmation Modal */}
+      {deleteConfirmBand && (
+        <div className="modal-overlay" style={{ zIndex: 1300 }}>
+          <div className="modal-content" style={{ maxWidth: '420px', padding: '1.75rem', borderColor: 'rgba(239, 68, 68, 0.35)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <div style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '10px',
+                  background: 'rgba(239, 68, 68, 0.15)',
+                  color: '#f87171',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <Trash2 size={18} />
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: 0, color: '#fff' }}>
+                  Delete Profile
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => !deletingBand && setDeleteConfirmBand(null)}
+                className="btn btn-ghost btn-sm"
+                style={{ padding: '0.35rem' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p style={{ color: '#e2e8f0', fontSize: '0.95rem', lineHeight: 1.5, marginBottom: '0.75rem' }}>
+              Are you sure you want to delete this profile?
+            </p>
+            <div style={{
+              background: 'rgba(239, 68, 68, 0.08)',
+              border: '1px solid rgba(239, 68, 68, 0.25)',
+              borderRadius: '10px',
+              padding: '0.75rem 1rem',
+              marginBottom: '1.5rem'
+            }}>
+              <div style={{ fontWeight: 700, color: '#fff' }}>{deleteConfirmBand.band_name}</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                /{deleteConfirmBand.slug}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmBand(null)}
+                disabled={deletingBand}
+                className="btn btn-outline"
+                style={{ flex: 1 }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteBandProfile}
+                disabled={deletingBand}
+                className="btn"
+                style={{
+                  flex: 1,
+                  background: '#ef4444',
+                  color: '#fff',
+                  border: 'none',
+                  fontWeight: 700,
+                }}
+              >
+                {deletingBand ? 'Deleting...' : 'Yes, Delete Profile'}
+              </button>
+            </div>
           </div>
         </div>
       )}

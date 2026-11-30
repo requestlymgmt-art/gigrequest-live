@@ -25,6 +25,13 @@ import SongArtwork from '../components/common/SongArtwork';
 import SongGenreBadge from '../components/common/SongGenreBadge';
 import AlphabetFastScroll from '../components/common/AlphabetFastScroll';
 import { getSongMetadata, getSongGenre, searchSongSuggestions } from '../utils/artwork';
+import {
+  mergeDemoSongs,
+  addDemoSong,
+  addDemoSongsBulk,
+  updateDemoSong,
+  deleteDemoSong,
+} from '../utils/demoSongs';
 import toast from 'react-hot-toast';
 
 const POPULAR_GENRES = [
@@ -235,7 +242,11 @@ export default function Setlist() {
         .order('title', { ascending: true });
 
       if (error) throw error;
-      setSongs(data || []);
+      if (isDemoMode || effectiveBandId === DEMO_BAND_ID) {
+        setSongs(mergeDemoSongs(data || []));
+      } else {
+        setSongs(data || []);
+      }
     } catch (err) {
       console.error('Error fetching songs:', err);
       toast.error('Could not load songs');
@@ -277,7 +288,7 @@ export default function Setlist() {
         is_active: true,
       };
 
-      // In demo mode or if using demo band ID, persist locally
+      // In demo mode or if using demo band ID, persist in localStorage
       if (isDemoMode || effectiveBandId === DEMO_BAND_ID) {
         const localSong = {
           id: `song_${Date.now()}`,
@@ -285,6 +296,7 @@ export default function Setlist() {
           times_requested: 0,
           created_at: new Date().toISOString(),
         };
+        addDemoSong(localSong);
         setSongs((prev) => [...prev, localSong]);
         toast.success(`Added "${localSong.title}" • ${resolvedGenre} ($${priceNum.toFixed(2)})`);
         setShowAddModal(false);
@@ -342,6 +354,15 @@ export default function Setlist() {
   // Toggle Song Active / Inactive
   const handleToggleActive = async (song) => {
     try {
+      if (isDemoMode || effectiveBandId === DEMO_BAND_ID) {
+        updateDemoSong(song.id, { is_active: !song.is_active });
+        setSongs((prev) =>
+          prev.map((s) => (s.id === song.id ? { ...s, is_active: !s.is_active } : s))
+        );
+        toast.success(song.is_active ? `Paused requests for "${song.title}"` : `Activated "${song.title}"`);
+        return;
+      }
+
       const { error } = await supabase
         .from('songs')
         .update({ is_active: !song.is_active })
@@ -364,6 +385,16 @@ export default function Setlist() {
     if (isNaN(parsed) || parsed < 0) return;
 
     try {
+      if (isDemoMode || effectiveBandId === DEMO_BAND_ID) {
+        updateDemoSong(songId, { price: parsed });
+        setSongs((prev) =>
+          prev.map((s) => (s.id === songId ? { ...s, price: parsed } : s))
+        );
+        setEditingSongId(null);
+        toast.success('Price updated');
+        return;
+      }
+
       const { error } = await supabase
         .from('songs')
         .update({ price: parsed })
@@ -386,6 +417,13 @@ export default function Setlist() {
     if (!window.confirm(`Are you sure you want to remove "${title}" from your setlist?`)) return;
 
     try {
+      if (isDemoMode || effectiveBandId === DEMO_BAND_ID) {
+        deleteDemoSong(songId);
+        setSongs((prev) => prev.filter((s) => s.id !== songId));
+        toast.success('Song removed');
+        return;
+      }
+
       const { error } = await supabase.from('songs').delete().eq('id', songId);
       if (error) throw error;
 
@@ -471,7 +509,7 @@ export default function Setlist() {
         })
       );
 
-      // In demo mode or if using demo band ID, add locally
+      // In demo mode or if using demo band ID, add and persist in localStorage
       if (isDemoMode || effectiveBandId === DEMO_BAND_ID) {
         const demoItems = enrichedItems.map((item, idx) => ({
           id: `song_bulk_${Date.now()}_${idx}`,
@@ -479,6 +517,7 @@ export default function Setlist() {
           times_requested: 0,
           created_at: new Date().toISOString(),
         }));
+        addDemoSongsBulk(demoItems);
         setSongs((prev) => [...prev, ...demoItems]);
         toast.success(`Successfully uploaded ${demoItems.length} songs to setlist!`);
         setShowBulkModal(false);

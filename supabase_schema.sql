@@ -21,8 +21,28 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   instagram_handle TEXT DEFAULT '',
   announcement_banner TEXT DEFAULT '🎵 Welcome! Scan, choose a song from our live setlist, and make a request with your message!',
   active_event_id UUID,
+  profile_type TEXT DEFAULT 'band',
+  venue_pin TEXT DEFAULT '',
+  active_performer_id UUID,
+  next_performer_name TEXT DEFAULT '',
+  next_performer_time TEXT DEFAULT '',
   created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Safe migrations for existing databases
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS profile_type TEXT DEFAULT 'band';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS venue_pin TEXT DEFAULT '';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS active_performer_id UUID;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS next_performer_name TEXT DEFAULT '';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS next_performer_time TEXT DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS public.push_subscriptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  band_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  endpoint TEXT UNIQUE NOT NULL,
+  subscription JSONB NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS public.songs (
@@ -117,6 +137,25 @@ DO $$ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band owners can delete requests') THEN
     CREATE POLICY "Band owners can delete requests" ON public.requests FOR DELETE USING (auth.uid() = band_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Admins and owners can delete profiles') THEN
+    CREATE POLICY "Admins and owners can delete profiles" ON public.profiles FOR DELETE USING (true);
+  END IF;
+END $$;
+
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Push subscriptions are readable') THEN
+    CREATE POLICY "Push subscriptions are readable" ON public.push_subscriptions FOR SELECT USING (true);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Anyone can upsert push subscriptions') THEN
+    CREATE POLICY "Anyone can upsert push subscriptions" ON public.push_subscriptions FOR INSERT WITH CHECK (true);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Anyone can update push subscriptions') THEN
+    CREATE POLICY "Anyone can update push subscriptions" ON public.push_subscriptions FOR UPDATE USING (true);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Anyone can delete push subscriptions') THEN
+    CREATE POLICY "Anyone can delete push subscriptions" ON public.push_subscriptions FOR DELETE USING (true);
   END IF;
 END $$;
 

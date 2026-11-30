@@ -63,9 +63,13 @@ export default function QRCodeHub() {
         borderBottom: '1px solid var(--border-subtle)'
       }}>
         <div>
-          <h1 style={{ fontSize: '2rem', marginBottom: '0.25rem' }}>Gig QR Code & Stage Sign</h1>
+          <h1 style={{ fontSize: '2rem', marginBottom: '0.25rem' }}>
+            {profile?.profile_type === 'venue' ? 'Permanent Venue QR Code' : 'Gig QR Code & Stage Sign'}
+          </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            Display this QR code at your gig so fans can scan, pick songs from your setlist, and tip with Stripe.
+            {profile?.profile_type === 'venue'
+              ? 'Your venue uses this 1 permanent QR code. Performers check in with your Stage PIN when it is their turn.'
+              : 'Display this QR code at your gig so fans can scan, pick songs from your setlist, and tip with Stripe.'}
           </p>
         </div>
 

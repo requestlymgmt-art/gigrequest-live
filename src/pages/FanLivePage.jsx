@@ -24,6 +24,7 @@ import SongArtwork from '../components/common/SongArtwork';
 import SongGenreBadge from '../components/common/SongGenreBadge';
 import AlphabetFastScroll from '../components/common/AlphabetFastScroll';
 import StripeEmbeddedCheckout from '../components/checkout/StripeEmbeddedCheckout';
+import { mergeDemoSongs } from '../utils/demoSongs';
 import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 
@@ -167,12 +168,13 @@ export default function FanLivePage() {
   const [showDirectTipModal, setShowDirectTipModal] = useState(false);
   const [directTipAmount, setDirectTipAmount] = useState(10);
   const [activeEvent, setActiveEvent] = useState(null);
+  const [venueProfile, setVenueProfile] = useState(null);
 
-  // Fetch band profile & active songs
+  // Fetch band profile & active songs (resolving Venue -> Active Performer if applicable)
   const fetchBandData = async () => {
     setLoading(true);
     try {
-      // 1. Get band by slug
+      // 1. Get band or venue by slug
       let { data: bandData } = await supabase
         .from('profiles')
         .select('*')
@@ -189,9 +191,25 @@ export default function FanLivePage() {
         bandData = demoBand;
       }
 
+      if (bandData?.profile_type === 'venue') {
+        setVenueProfile(bandData);
+        if (bandData.active_performer_id) {
+          const { data: performerData } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', bandData.active_performer_id)
+            .maybeSingle();
+          if (performerData) {
+            bandData = performerData;
+          }
+        }
+      } else {
+        setVenueProfile(null);
+      }
+
       setBand(bandData);
 
-      if (bandData) {
+      if (bandData && bandData.profile_type !== 'venue') {
         // Fetch active event
         const { data: eventData } = await supabase
           .from('events')
@@ -212,7 +230,14 @@ export default function FanLivePage() {
           .eq('is_active', true)
           .order('title', { ascending: true });
 
-        setSongs(songsData || []);
+        if (bandData.id === DEMO_BAND_ID) {
+          setSongs(mergeDemoSongs(songsData || []).filter((s) => s.is_active !== false));
+        } else {
+          setSongs(songsData || []);
+        }
+      } else {
+        setActiveEvent(null);
+        setSongs([]);
       }
     } catch (err) {
       console.error('Error loading band:', err);
@@ -225,6 +250,28 @@ export default function FanLivePage() {
   useEffect(() => {
     fetchBandData();
   }, [effectiveSlug]);
+
+  useEffect(() => {
+    if (!venueProfile?.id) return;
+    const venueChannel = supabase
+      .channel(`fan_venue_${venueProfile.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${venueProfile.id}`,
+        },
+        () => {
+          fetchBandData();
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(venueChannel);
+    };
+  }, [venueProfile?.id]);
 
   // Realtime subscription for live events & profile status changes
   useEffect(() => {
@@ -439,8 +486,87 @@ export default function FanLivePage() {
     );
   }
 
+  // Venue Idle Mode: No performer is currently assigned to this venue's QR code
+  if (venueProfile && !venueProfile.active_performer_id) {
+    return (
+      <div style={{ maxWidth: '560px', margin: '0 auto', padding: '3rem 1rem 5rem', textAlign: 'center' }}>
+        <div className="glass-card" style={{ padding: '2.25rem 1.5rem', borderColor: 'rgba(59, 130, 246, 0.35)' }}>
+          {venueProfile.avatar_url ? (
+            <img
+              src={venueProfile.avatar_url}
+              alt={venueProfile.band_name}
+              style={{ width: '88px', height: '88px', borderRadius: '50%', objectFit: 'cover', margin: '0 auto 1rem', border: '3px solid #3b82f6' }}
+            />
+          ) : (
+            <div style={{
+              width: '80px', height: '80px', borderRadius: '50%', margin: '0 auto 1rem',
+              background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem', fontWeight: 800
+            }}>
+              {venueProfile.band_name?.charAt(0)?.toUpperCase() || 'V'}
+            </div>
+          )}
+
+          <span className="badge badge-amber" style={{ marginBottom: '0.75rem' }}>
+            STAGE IDLE • BETWEEN SETS
+          </span>
+          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', marginBottom: '0.5rem' }}>
+            {venueProfile.band_name}
+          </h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: '1.75rem', lineHeight: 1.5 }}>
+            No performer is currently checked in on stage. Scan again once the next act goes live!
+          </p>
+
+          <div style={{
+            background: 'rgba(59, 130, 246, 0.1)',
+            border: '1px solid rgba(59, 130, 246, 0.3)',
+            borderRadius: '14px',
+            padding: '1.25rem',
+            marginBottom: '1.25rem',
+          }}>
+            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.35rem' }}>
+              Next Performer On Stage
+            </div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fff', marginBottom: '0.25rem' }}>
+              {venueProfile.next_performer_name || 'Performer Coming Soon'}
+            </div>
+            <div style={{ fontSize: '0.95rem', color: '#34d399', fontWeight: 700 }}>
+              {venueProfile.next_performer_time ? `On Stage: ${venueProfile.next_performer_time}` : 'Check back shortly for set times'}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={fetchBandData}
+            className="btn btn-outline btn-sm"
+          >
+            Refresh Stage Status
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ maxWidth: '640px', margin: '0 auto', padding: '1rem 1rem 6rem' }}>
+      {venueProfile && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '0.45rem',
+          marginBottom: '0.75rem',
+          padding: '0.45rem 0.9rem',
+          borderRadius: '999px',
+          background: 'rgba(59, 130, 246, 0.14)',
+          border: '1px solid rgba(59, 130, 246, 0.3)',
+          fontSize: '0.8rem',
+          fontWeight: 700,
+          color: '#93c5fd',
+        }}>
+          <span>Live at {venueProfile.band_name}</span>
+        </div>
+      )}
       {/* Band Profile Hero */}
       <div className="glass-card" style={{
         padding: '1.75rem 1.5rem',

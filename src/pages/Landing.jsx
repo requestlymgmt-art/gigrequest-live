@@ -297,9 +297,9 @@ export default function Landing() {
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>
-                      Fan-Covered Fee ($2 flat)
+                      Fan-Covered Fee (10% above $20)
                     </span>
-                    <span style={{ fontSize: '1.05rem', color: '#60a5fa', fontWeight: 700 }}>$2.00</span>
+                    <span style={{ fontSize: '1.05rem', color: '#60a5fa', fontWeight: 700 }}>$2.50</span>
                   </div>
                 </div>
               </div>
