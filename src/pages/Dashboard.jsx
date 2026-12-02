@@ -80,13 +80,25 @@ export default function Dashboard() {
   const handleTestPush = async () => {
     try {
       await subscribeToPushNotifications(effectiveBandId);
-      await triggerBandPushNotification({
+      setPushEnabled(true);
+      const res = await triggerBandPushNotification({
         bandId: effectiveBandId,
         songTitle: 'Test Request (Tennessee Whiskey)',
         fanName: 'Test Fan',
         totalEarned: 10,
       });
-      toast.success('Test push sent! Lock your screen or switch apps to verify.');
+      await showLocalPushNotification(
+        '🎵 Test Request: Tennessee Whiskey',
+        'Test Fan just paid +$10.00!',
+        '/dashboard'
+      );
+      if (res?.sent > 0) {
+        toast.success(`Push sent to ${res.sent} device(s)! Lock your screen or switch apps to verify.`);
+      } else if (res?.errors?.length) {
+        toast.error(`Push error: ${res.errors[0]}`, { duration: 6000 });
+      } else {
+        toast.error(res?.error || 'No subscribed devices found in database. Try tapping Push Alerts again.', { duration: 6000 });
+      }
     } catch (err) {
       toast.error(err.message || 'Could not send test push');
     }
@@ -296,9 +308,29 @@ export default function Dashboard() {
       )
       .subscribe();
 
+    // Auto-sync when iOS PWA returns from background + 8s polling fallback for dropped WebSockets
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        fetchRequests();
+        fetchActiveEvent();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    window.addEventListener('pageshow', handleVisibilityOrFocus);
+    const pollInterval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchRequests();
+      }
+    }, 8000);
+
     return () => {
       supabase.removeChannel(channel);
       supabase.removeChannel(eventChannel);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('pageshow', handleVisibilityOrFocus);
+      clearInterval(pollInterval);
     };
   }, [effectiveBandId]);
 
@@ -568,6 +600,19 @@ export default function Dashboard() {
 
         {/* Action Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => {
+              fetchRequests();
+              fetchActiveEvent();
+              toast.success('Queue refreshed');
+            }}
+            className="btn btn-outline btn-sm"
+            title="Refresh live queue"
+          >
+            <RefreshCw size={15} className={loading ? 'spin' : ''} />
+            <span>Refresh</span>
+          </button>
+
           <button
             onClick={handleEnablePush}
             className="btn btn-outline btn-sm"

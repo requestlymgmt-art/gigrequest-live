@@ -73,6 +73,7 @@ export const handler = async (event) => {
 
     let sent = 0;
     const expiredIds = [];
+    const errors = [];
 
     await Promise.all(
       subs.map(async (row) => {
@@ -87,6 +88,7 @@ export const handler = async (event) => {
             expiredIds.push(row.id);
           } else {
             console.warn('Push send warning:', pushErr.message);
+            errors.push(pushErr.body || pushErr.message || String(pushErr.statusCode || 'Push failed'));
           }
         }
       })
@@ -99,7 +101,7 @@ export const handler = async (event) => {
     return {
       statusCode: 200,
       headers,
-      body: JSON.stringify({ success: true, sent }),
+      body: JSON.stringify({ success: true, sent, errors }),
     };
   } catch (err) {
     console.error('send-push error:', err);
