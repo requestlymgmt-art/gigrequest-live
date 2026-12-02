@@ -969,6 +969,9 @@ export default function AdminDashboard() {
 
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                         Handle: <code style={{ color: '#60a5fa' }}>/{band.slug}</code> • Joined: {new Date(band.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                        {band.stripe_account_id && (
+                          <> • Stripe: <code style={{ color: '#34d399' }}>{band.stripe_account_id}</code></>
+                        )}
                       </div>
                     </div>
                   </div>

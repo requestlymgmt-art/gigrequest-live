@@ -314,6 +314,9 @@ export default function ProfileSettings() {
   };
 
   const handleDisconnectStripe = async () => {
+    try {
+      localStorage.removeItem('requestly_connecting_account_id');
+    } catch {}
     const updated = {
       ...formData,
       stripe_account_id: '',
