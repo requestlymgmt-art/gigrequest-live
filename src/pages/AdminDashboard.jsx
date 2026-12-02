@@ -104,7 +104,7 @@ export default function AdminDashboard() {
   const [confirmNewPasscode, setConfirmNewPasscode] = useState('');
 
   // Stripe Back-Pay & Balance States
-  const [stripeBalance, setStripeBalance] = useState({ available: 0, pending: 178.40 });
+  const [stripeBalance, setStripeBalance] = useState({ available: 0, pending: 0 });
   const [executingBackpay, setExecutingBackpay] = useState(false);
   const [backpayResult, setBackpayResult] = useState(null);
 
@@ -317,8 +317,8 @@ export default function AdminDashboard() {
         });
         const balData = await balRes.json();
         if (balData?.success && balData?.platformBalance) {
-          const pend = (balData.platformBalance.pending?.[0]?.amount || 17840) / 100;
-          const avail = (balData.platformBalance.available?.[0]?.amount || 0) / 100;
+          const pend = (balData.platformBalance.pending?.[0]?.amount ?? 0) / 100;
+          const avail = (balData.platformBalance.available?.[0]?.amount ?? 0) / 100;
           setStripeBalance({ available: avail, pending: pend });
         }
       } catch (balErr) {
@@ -432,20 +432,34 @@ export default function AdminDashboard() {
 
   // Automated Dynamic Calculation for Velvet & Soul & Platform Breakdown
   const velvetMetrics = useMemo(() => {
-    const velvetBand = bands.find(
+    const velvetCandidates = bands.filter(
       (b) => b.slug === 'velvetandsoul' || b.band_name?.toLowerCase().includes('velvet')
     );
+    // Pick the Velvet profile that actually has paid requests (or connected Stripe account), not an empty duplicate
+    const velvetScored = velvetCandidates.map((b) => {
+      const paid = requests.filter(
+        (r) =>
+          r.band_id === b.id &&
+          r.status !== 'declined' &&
+          r.payment_status !== 'refunded' &&
+          r.payment_status !== 'cancelled'
+      );
+      return { band: b, paid };
+    }).sort((a, b) => b.paid.length - a.paid.length);
+
+    const velvetBand = velvetScored[0]?.band || null;
+    const paidReqs = velvetScored[0]?.paid || [];
     const velvetId = velvetBand?.id;
-    const bandReqs = requests.filter((r) => r.band_id === velvetId);
-    const paidReqs = bandReqs.filter(
-      (r) => r.status !== 'declined' && r.payment_status !== 'refunded' && r.payment_status !== 'cancelled'
-    );
+
     const bandEarned = paidReqs.reduce(
       (sum, r) => sum + (Number(r.song_price) || 0) + (Number(r.tip_amount) || 0),
       0
     );
-    const totalPlatformStripe = Number(stripeBalance.pending) > 0 ? Number(stripeBalance.pending) : 178.40;
-    const requestlyFeeKept = Math.max(0, totalPlatformStripe - bandEarned);
+    const requestlyFeeKept = paidReqs.reduce((sum, r) => {
+      const sub = (Number(r.song_price) || 0) + (Number(r.tip_amount) || 0);
+      return sum + (sub > 20 ? Number((sub * 0.1).toFixed(2)) : 2.0);
+    }, 0);
+    const totalPlatformStripe = Number(stripeBalance.available || 0) + Number(stripeBalance.pending || 0);
 
     return {
       bandId: velvetId,
@@ -656,14 +670,18 @@ export default function AdminDashboard() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
             <CreditCard size={18} color="#60a5fa" />
             <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-              Stripe Platform Clearing Balance & Velvet & Soul Back-Pay
+              Stripe Platform Balance &amp; {velvetMetrics.bandName} Back-Pay
             </h3>
-            <span className="badge badge-amber" style={{ fontSize: '0.72rem' }}>
-              Clearing Nov 26
+            <span className={stripeBalance.available > 0 ? 'badge badge-emerald' : 'badge badge-amber'} style={{ fontSize: '0.72rem' }}>
+              {stripeBalance.available > 0
+                ? `$${stripeBalance.available.toFixed(2)} Available`
+                : stripeBalance.pending > 0
+                  ? `$${stripeBalance.pending.toFixed(2)} Clearing`
+                  : 'Live Stripe Balance'}
             </span>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', margin: 0, lineHeight: 1.5 }}>
-            Total net platform funds (${velvetMetrics.totalPlatformStripe.toFixed(2)}) automatically calculates {velvetMetrics.paidCount} real paid requests: <strong>${velvetMetrics.bandEarned.toFixed(2)} in band earnings</strong> (100% of songs & tips) and <strong>${velvetMetrics.requestlyFeeKept.toFixed(2)} in Requestly platform fees</strong>. The band payout will be transferred directly to Velvet & Soul once they complete their bank setup in Stripe Express and funds clear on Nov 26th.
+            Live Stripe platform balance (${velvetMetrics.totalPlatformStripe.toFixed(2)} = ${stripeBalance.available.toFixed(2)} available + ${stripeBalance.pending.toFixed(2)} pending) across {velvetMetrics.paidCount} paid requests for {velvetMetrics.bandName}: <strong>${velvetMetrics.bandEarned.toFixed(2)} in band earnings</strong> (100% of songs &amp; tips) and <strong>${velvetMetrics.requestlyFeeKept.toFixed(2)} in Requestly platform fees</strong>.
           </p>
           {backpayResult && (
             <div style={{
