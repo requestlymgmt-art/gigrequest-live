@@ -25,6 +25,7 @@ import SongGenreBadge from '../components/common/SongGenreBadge';
 import AlphabetFastScroll from '../components/common/AlphabetFastScroll';
 import StripeEmbeddedCheckout from '../components/checkout/StripeEmbeddedCheckout';
 import { mergeDemoSongs } from '../utils/demoSongs';
+import { triggerBandPushNotification } from '../utils/pwa';
 import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 
@@ -60,11 +61,17 @@ export default function FanLivePage() {
           })
           .eq('id', reqId)
           .then(() => {
-            if (isTip !== 'true') {
-              supabase.from('requests').select('*').eq('id', reqId).maybeSingle().then(({ data: r }) => {
-                if (r) updateActiveRequestTrack(r);
-              });
-            }
+            supabase.from('requests').select('*').eq('id', reqId).maybeSingle().then(({ data: r }) => {
+              if (r) {
+                if (isTip !== 'true') updateActiveRequestTrack(r);
+                triggerBandPushNotification({
+                  bandId: r.band_id,
+                  songTitle: r.song_title,
+                  fanName: r.fan_name,
+                  totalEarned: (Number(r.song_price) || 0) + (Number(r.tip_amount) || 0),
+                });
+              }
+            });
           });
       }
       toast.success(

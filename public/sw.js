@@ -33,12 +33,9 @@ self.addEventListener('push', (event) => {
   const title = payload.title || '🎵 New Live Song Request!';
   const options = {
     body: payload.body || 'A fan just sent a paid song request!',
-    icon: '/mainlogo1.png',
-    badge: '/mainlogo1.png',
-    vibrate: [200, 100, 200, 100, 250],
+    icon: '/pwa-icon-192.png',
+    badge: '/pwa-icon-192.png',
     tag: payload.tag || `requestly-${Date.now()}`,
-    renotify: true,
-    requireInteraction: true,
     data: {
       url: payload.url || '/dashboard',
     },
@@ -54,12 +51,9 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       self.registration.showNotification(title || '🎵 New Live Song Request!', {
         body: body || 'A fan just sent a song request!',
-        icon: '/mainlogo1.png',
-        badge: '/mainlogo1.png',
-        vibrate: [200, 100, 200],
+        icon: '/pwa-icon-192.png',
+        badge: '/pwa-icon-192.png',
         tag: tag || `requestly-${Date.now()}`,
-        renotify: true,
-        requireInteraction: true,
         data: { url: url || '/dashboard' },
       })
     );

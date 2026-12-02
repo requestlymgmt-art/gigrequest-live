@@ -74,23 +74,35 @@ export async function subscribeToPushNotifications(bandId) {
 
     if (bandId && subscription) {
       const subJson = subscription.toJSON();
-      try {
-        await supabase.from('push_subscriptions').upsert(
-          {
-            band_id: bandId,
-            endpoint: subJson.endpoint,
-            subscription: subJson,
-          },
-          { onConflict: 'endpoint' }
-        );
-      } catch (dbErr) {
+      const { error: dbErr } = await supabase.from('push_subscriptions').upsert(
+        {
+          band_id: bandId,
+          endpoint: subJson.endpoint,
+          subscription: subJson,
+        },
+        { onConflict: 'endpoint' }
+      );
+      if (dbErr) {
         console.warn('Could not save push subscription to Supabase:', dbErr.message);
+        throw new Error(`Push enabled on device, but failed to save to database: ${dbErr.message}`);
       }
     }
     return subscription;
   }
 
   return null;
+}
+
+export async function getActivePushSubscription() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return null;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    if (!reg) return null;
+    return await reg.pushManager.getSubscription();
+  } catch {
+    return null;
+  }
 }
 
 export async function showLocalPushNotification(title, body, url = '/dashboard') {
@@ -110,15 +122,20 @@ export async function showLocalPushNotification(title, body, url = '/dashboard')
       await reg.showNotification(title, {
         body,
         icon: '/mainlogo1.png',
-        badge: '/mainlogo1.png',
+        badge: '/pwa-icon-192.png',
         data: { url },
       });
       return;
     }
-    new Notification(title, { body, icon: '/mainlogo1.png' });
+    new Notification(title, { body, icon: '/pwa-icon-192.png' });
   } catch (err) {
     console.warn('Local notification warning:', err);
   }
+}
+
+export async function isPushSubscribed() {
+  const sub = await getActivePushSubscription();
+  return Boolean(sub);
 }
 
 export async function triggerBandPushNotification({ bandId, songTitle, fanName, totalEarned }) {

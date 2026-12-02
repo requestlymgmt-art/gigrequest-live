@@ -45,7 +45,7 @@ async function notifyBandPush(bandId, songTitle, fanName, totalEarned) {
     await Promise.all(
       subs.map(async (row) => {
         try {
-          await webpush.sendNotification(row.subscription, payload);
+          await webpush.sendNotification(row.subscription, payload, { TTL: 60 });
         } catch (err) {
           if (err.statusCode === 404 || err.statusCode === 410) {
             await supabase.from('push_subscriptions').delete().eq('id', row.id);

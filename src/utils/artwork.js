@@ -3,8 +3,20 @@
 
 const memCache = new Map();
 const metaMemCache = new Map();
-const CACHE_STORAGE_KEY = 'requestly_art_cache_v3';
-const META_STORAGE_KEY = 'requestly_meta_cache_v3';
+const CACHE_STORAGE_KEY = 'requestly_art_cache_v4';
+const META_STORAGE_KEY = 'requestly_meta_cache_v4';
+
+function normalizeArtistName(name = '') {
+  return (name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function artistsRoughlyMatch(typedArtist = '', foundArtist = '') {
+  const a = normalizeArtistName(typedArtist);
+  const b = normalizeArtistName(foundArtist);
+  if (!a || a === 'original') return true;
+  if (!b) return false;
+  return b.includes(a) || a.includes(b);
+}
 
 // Load persisted cache on init
 function getPersistedCache(key = CACHE_STORAGE_KEY) {
@@ -34,7 +46,7 @@ export function cleanSearchQuery(title = '', artist = '') {
 
   // If artist includes multiple artists (e.g. "Amy Winehouse / Mark Ronson"), pick primary
   const cleanArtist = (artist || '')
-    .split(/[\/,;&]|feat\.|ft\./i)[0]
+    .split(/[\/,;]|feat\.|ft\./i)[0]
     .replace(/\s*\(.*\)/g, '')
     .trim();
 
@@ -70,7 +82,7 @@ export async function getSongMetadata(title, artist) {
     const data = await response.json();
     const result = data.results?.[0];
 
-    if (result) {
+    if (result && artistsRoughlyMatch(artist, result.artistName)) {
       const artworkUrl = result.artworkUrl100
         ? result.artworkUrl100.replace('100x100bb.jpg', '300x300bb.jpg')
         : null;

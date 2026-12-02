@@ -32,7 +32,7 @@ import StartEventModal from '../components/events/StartEventModal';
 import EventSummaryModal from '../components/events/EventSummaryModal';
 import VenueStagePanel from '../components/venue/VenueStagePanel';
 import { useEventTimer } from '../hooks/useEventTimer';
-import { subscribeToPushNotifications, showLocalPushNotification } from '../utils/pwa';
+import { subscribeToPushNotifications, showLocalPushNotification, getActivePushSubscription, triggerBandPushNotification } from '../utils/pwa';
 import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 
@@ -66,6 +66,9 @@ export default function Dashboard() {
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
 
   useEffect(() => {
+    getActivePushSubscription().then((sub) => {
+      setPushEnabled(Boolean(sub));
+    });
     const onBeforeInstall = (e) => {
       e.preventDefault();
       setDeferredInstallPrompt(e);
@@ -73,6 +76,21 @@ export default function Dashboard() {
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
   }, []);
+
+  const handleTestPush = async () => {
+    try {
+      await subscribeToPushNotifications(effectiveBandId);
+      await triggerBandPushNotification({
+        bandId: effectiveBandId,
+        songTitle: 'Test Request (Tennessee Whiskey)',
+        fanName: 'Test Fan',
+        totalEarned: 10,
+      });
+      toast.success('Test push sent! Lock your screen or switch apps to verify.');
+    } catch (err) {
+      toast.error(err.message || 'Could not send test push');
+    }
+  };
 
   const handleEnablePush = async () => {
     try {
@@ -562,6 +580,16 @@ export default function Dashboard() {
             <Bell size={16} />
             <span>{pushEnabled ? 'Push Alerts On' : 'Enable Push Alerts'}</span>
           </button>
+
+          {pushEnabled && (
+            <button
+              onClick={handleTestPush}
+              className="btn btn-outline btn-sm"
+              title="Send a test push notification to this device"
+            >
+              <span>Test Push</span>
+            </button>
+          )}
 
           {deferredInstallPrompt && (
             <button

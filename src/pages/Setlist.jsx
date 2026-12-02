@@ -52,6 +52,7 @@ export default function Setlist() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [editingSongId, setEditingSongId] = useState(null);
+  const [editingFullSong, setEditingFullSong] = useState(null);
 
   // Single song form
   const [formData, setFormData] = useState({
@@ -130,16 +131,21 @@ export default function Setlist() {
       setDetectingGenre(true);
       try {
         const meta = await getSongMetadata(formData.title.trim(), formData.artist?.trim() || '');
-        if (isCurrent && meta) {
-          setDetectedMeta(meta);
-          if (meta.genre) {
-            setAutoDetectedGenre(meta.genre);
-            setFormData((prev) => {
-              if (!prev.genre || prev.genre === 'General' || prev.genre === 'Live Cover') {
-                return { ...prev, genre: meta.genre };
-              }
-              return prev;
-            });
+        if (isCurrent) {
+          if (meta) {
+            setDetectedMeta(meta);
+            if (meta.genre) {
+              setAutoDetectedGenre(meta.genre);
+              setFormData((prev) => {
+                if (!prev.genre || prev.genre === 'General' || prev.genre === 'Live Cover') {
+                  return { ...prev, genre: meta.genre };
+                }
+                return prev;
+              });
+            }
+          } else {
+            setDetectedMeta(null);
+            setAutoDetectedGenre('');
           }
         }
       } catch (err) {
@@ -227,9 +233,66 @@ export default function Setlist() {
     }
   };
 
-  // Bulk paste text
+  // Bulk paste text, ordered row builder & AI generator
   const [bulkText, setBulkText] = useState('');
   const [parsingBulk, setParsingBulk] = useState(false);
+  const [rowTitle, setRowTitle] = useState('');
+  const [rowArtist, setRowArtist] = useState('');
+  const [rowGenre, setRowGenre] = useState('');
+  const [rowPrice, setRowPrice] = useState('5.00');
+  const [aiPrompt, setAiPrompt] = useState('Classic Rock & Crowd Favorites');
+  const [aiCount, setAiCount] = useState(10);
+  const [aiDefaultPrice, setAiDefaultPrice] = useState('5.00');
+  const [generatingAi, setGeneratingAi] = useState(false);
+
+  const handleAddBulkRow = (e) => {
+    e?.preventDefault();
+    if (!rowTitle.trim()) {
+      toast.error('Enter a song title');
+      return;
+    }
+    const cleanPrice = Math.max(1, parseFloat(rowPrice) || 5).toFixed(2);
+    const line = `${rowTitle.trim()}, ${rowArtist.trim() || 'Original'}, ${rowGenre.trim() || 'Live Music'}, ${cleanPrice}`;
+    setBulkText((prev) => (prev.trim() ? `${prev.trim()}\n${line}` : line));
+    setRowTitle('');
+    setRowArtist('');
+    setRowGenre('');
+  };
+
+  const handleGenerateAiSetlist = async () => {
+    const query = aiPrompt.trim() || 'Classic Rock';
+    const limit = Math.min(25, Math.max(5, Number(aiCount) || 10));
+    const defaultPrice = Math.max(1, parseFloat(aiDefaultPrice) || 5).toFixed(2);
+    setGeneratingAi(true);
+    try {
+      const endpoint = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=${limit * 2}`;
+      const res = await fetch(endpoint);
+      if (!res.ok) throw new Error('Search failed');
+      const data = await res.json();
+      const seen = new Set();
+      const lines = [];
+      for (const item of data.results || []) {
+        const title = (item.trackName || '').replace(/,/g, '').trim();
+        const artist = (item.artistName || '').replace(/,/g, '').trim();
+        const genre = (item.primaryGenreName || 'Pop').replace(/,/g, '').trim();
+        const key = `${title.toLowerCase()}__${artist.toLowerCase()}`;
+        if (!title || !artist || seen.has(key)) continue;
+        seen.add(key);
+        lines.push(`${title}, ${artist}, ${genre}, ${defaultPrice}`);
+        if (lines.length >= limit) break;
+      }
+      if (lines.length === 0) {
+        toast.error('No songs found for that prompt. Try a genre like "Country" or "90s Rock".');
+        return;
+      }
+      setBulkText((prev) => (prev.trim() ? `${prev.trim()}\n${lines.join('\n')}` : lines.join('\n')));
+      toast.success(`Generated ${lines.length} songs in Title, Artist, Genre, Price format!`);
+    } catch (err) {
+      toast.error('Could not generate setlist right now. Try again.');
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
 
   const fetchSongs = async () => {
     if (!effectiveBandId) return;
@@ -259,7 +322,35 @@ export default function Setlist() {
     fetchSongs();
   }, [effectiveBandId]);
 
-  // Add Single Song
+  const handleOpenEditSong = (song) => {
+    setEditingFullSong(song);
+    setFormData({
+      title: song.title || '',
+      artist: song.artist || '',
+      genre: song.genre || '',
+      price: Number(song.price || 5).toFixed(2),
+      note: song.note || '',
+    });
+    setAutoDetectedGenre('');
+    setDetectedMeta(null);
+    setSuggestions([]);
+    setShowSuggestions(false);
+    setIsEditingGenre(true);
+    setShowAddModal(true);
+  };
+
+  const resetSongModal = () => {
+    setShowAddModal(false);
+    setEditingFullSong(null);
+    setFormData({ title: '', artist: '', genre: '', price: '5.00', note: '' });
+    setAutoDetectedGenre('');
+    setDetectedMeta(null);
+    setSuggestions([]);
+    setShowSuggestions(false);
+    setIsEditingGenre(false);
+  };
+
+  // Add or Update Single Song
   const handleAddSong = async (e) => {
     e.preventDefault();
     if (!formData.title.trim()) {
@@ -278,13 +369,46 @@ export default function Setlist() {
       }
       if (!resolvedGenre) resolvedGenre = 'Live Music';
 
-      const newSong = {
-        band_id: effectiveBandId,
+      const songFields = {
         title: formData.title.trim(),
         artist: formData.artist.trim() || 'Original',
         genre: resolvedGenre,
         price: priceNum,
         note: formData.note.trim(),
+      };
+
+      // Editing an existing song
+      if (editingFullSong) {
+        if (isDemoMode || effectiveBandId === DEMO_BAND_ID) {
+          updateDemoSong(editingFullSong.id, songFields);
+          setSongs((prev) =>
+            prev.map((s) => (s.id === editingFullSong.id ? { ...s, ...songFields } : s))
+          );
+          toast.success(`Updated "${songFields.title}" • ${resolvedGenre}`);
+          resetSongModal();
+          return;
+        }
+
+        const { data, error } = await supabase
+          .from('songs')
+          .update(songFields)
+          .eq('id', editingFullSong.id)
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        setSongs((prev) =>
+          prev.map((s) => (s.id === editingFullSong.id ? data : s))
+        );
+        toast.success(`Updated "${data.title}" • ${resolvedGenre}`);
+        resetSongModal();
+        return;
+      }
+
+      const newSong = {
+        band_id: effectiveBandId,
+        ...songFields,
         is_active: true,
       };
 
@@ -890,6 +1014,17 @@ export default function Setlist() {
                     {song.is_active ? 'Active' : 'Paused'}
                   </button>
 
+                  {/* Edit Song & Genre */}
+                  <button
+                    onClick={() => handleOpenEditSong(song)}
+                    className="btn btn-outline btn-sm"
+                    style={{ padding: '0.4rem 0.65rem', color: '#60a5fa' }}
+                    title="Edit song title, artist, genre, or price"
+                  >
+                    <Edit3 size={14} />
+                    <span>Edit</span>
+                  </button>
+
                   {/* Delete */}
                   <button
                     onClick={() => handleDeleteSong(song.id, song.title)}
@@ -907,13 +1042,15 @@ export default function Setlist() {
         </div>
       )}
 
-      {/* Add Single Song Modal */}
+      {/* Add / Edit Single Song Modal */}
       {showAddModal && (
         <div className="modal-overlay">
           <div className="modal-content">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-              <h3 style={{ fontSize: '1.35rem' }}>Add Song to Setlist</h3>
-              <button onClick={() => setShowAddModal(false)} className="btn btn-outline btn-sm">
+              <h3 style={{ fontSize: '1.35rem' }}>
+                {editingFullSong ? 'Edit Song & Genre' : 'Add Song to Setlist'}
+              </h3>
+              <button onClick={resetSongModal} className="btn btn-outline btn-sm">
                 <X size={16} />
               </button>
             </div>
@@ -1240,11 +1377,11 @@ export default function Setlist() {
               </div>
 
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-                <button type="button" onClick={() => setShowAddModal(false)} className="btn btn-outline">
+                <button type="button" onClick={resetSongModal} className="btn btn-outline">
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  Save Song
+                  {editingFullSong ? 'Save Changes' : 'Save Song'}
                 </button>
               </div>
             </form>
@@ -1255,12 +1392,12 @@ export default function Setlist() {
       {/* Bulk Upload / Paste Modal */}
       {showBulkModal && (
         <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '620px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+          <div className="modal-content" style={{ maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <div>
                 <h3 style={{ fontSize: '1.35rem' }}>Bulk Import Setlist</h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                  Paste multiple songs at once. Format can be CSV or hyphen separated.
+                  Enter songs in order: <strong style={{ color: '#fff' }}>Title, Artist, Genre, Price</strong> — or generate one with AI.
                 </p>
               </div>
               <button onClick={() => setShowBulkModal(false)} className="btn btn-outline btn-sm">
@@ -1268,29 +1405,136 @@ export default function Setlist() {
               </button>
             </div>
 
+            {/* AI Setlist Generator */}
             <div style={{
+              background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(139, 92, 246, 0.1))',
+              border: '1px solid rgba(59, 130, 246, 0.35)',
+              borderRadius: 'var(--radius-md)',
+              padding: '0.9rem 1rem',
+              marginBottom: '1rem',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.55rem' }}>
+                <Sparkles size={15} color="#60a5fa" />
+                <strong style={{ fontSize: '0.85rem', color: '#fff' }}>No CSV? AI Generate Setlist</strong>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 85px auto', gap: '0.5rem', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  placeholder="Vibe or genre (e.g. 90s Country, Classic Rock, Soul)"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  className="input-field"
+                  style={{ padding: '0.45rem 0.65rem', fontSize: '0.82rem' }}
+                />
+                <select
+                  value={aiCount}
+                  onChange={(e) => setAiCount(Number(e.target.value))}
+                  className="input-field"
+                  style={{ padding: '0.45rem 0.5rem', fontSize: '0.82rem' }}
+                  title="Number of songs"
+                >
+                  <option value={10}>10</option>
+                  <option value={15}>15</option>
+                  <option value={20}>20</option>
+                </select>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={aiDefaultPrice}
+                  onChange={(e) => setAiDefaultPrice(e.target.value)}
+                  className="input-field"
+                  style={{ padding: '0.45rem 0.5rem', fontSize: '0.82rem' }}
+                  title="Default price ($)"
+                  placeholder="$5"
+                />
+                <button
+                  type="button"
+                  onClick={handleGenerateAiSetlist}
+                  disabled={generatingAi}
+                  className="btn btn-primary btn-sm"
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  <Sparkles size={14} />
+                  <span>{generatingAi ? 'Generating...' : 'AI Generate'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Ordered Quick-Add Row: Title, Artist, Genre, Price */}
+            <form onSubmit={handleAddBulkRow} style={{
               background: 'rgba(255, 255, 255, 0.03)',
               border: '1px solid var(--border-subtle)',
               borderRadius: 'var(--radius-md)',
               padding: '0.85rem 1rem',
-              fontSize: '0.8rem',
-              color: 'var(--text-muted)',
               marginBottom: '1rem',
-              lineHeight: 1.5
             }}>
-              <strong style={{ color: '#fff', display: 'block', marginBottom: '0.2rem' }}>Examples of supported formats:</strong>
-              <code>Tennessee Whiskey, Chris Stapleton, Country, 10.00</code><br />
-              <code>Superstition - Stevie Wonder - $8.00</code><br />
-              <code>Valerie - Amy Winehouse</code> (defaults to $5.00)
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '0.45rem' }}>
+                Quick Add Row (Exact Order: Title → Artist → Genre → Price)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1.1fr 0.9fr 75px auto', gap: '0.45rem', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  placeholder="1. Title *"
+                  value={rowTitle}
+                  onChange={(e) => setRowTitle(e.target.value)}
+                  className="input-field"
+                  style={{ padding: '0.45rem 0.6rem', fontSize: '0.82rem' }}
+                />
+                <input
+                  type="text"
+                  placeholder="2. Artist"
+                  value={rowArtist}
+                  onChange={(e) => setRowArtist(e.target.value)}
+                  className="input-field"
+                  style={{ padding: '0.45rem 0.6rem', fontSize: '0.82rem' }}
+                />
+                <input
+                  type="text"
+                  placeholder="3. Genre"
+                  value={rowGenre}
+                  onChange={(e) => setRowGenre(e.target.value)}
+                  className="input-field"
+                  style={{ padding: '0.45rem 0.6rem', fontSize: '0.82rem' }}
+                />
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="4. $"
+                  value={rowPrice}
+                  onChange={(e) => setRowPrice(e.target.value)}
+                  className="input-field"
+                  style={{ padding: '0.45rem 0.5rem', fontSize: '0.82rem' }}
+                />
+                <button type="submit" className="btn btn-outline btn-sm" style={{ whiteSpace: 'nowrap' }}>
+                  <Plus size={14} />
+                  <span>Add</span>
+                </button>
+              </div>
+            </form>
+
+            <div style={{
+              background: 'rgba(255, 255, 255, 0.03)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-md)',
+              padding: '0.65rem 0.9rem',
+              fontSize: '0.78rem',
+              color: 'var(--text-muted)',
+              marginBottom: '0.75rem',
+              lineHeight: 1.45
+            }}>
+              <strong style={{ color: '#fff' }}>CSV Order:</strong>{' '}
+              <code>Title, Artist, Genre, Price</code> (e.g. <code>Tennessee Whiskey, Chris Stapleton, Country, 10.00</code>)
             </div>
 
             <textarea
-              rows={10}
-              placeholder="Paste your song list here..."
+              rows={8}
+              placeholder="Title, Artist, Genre, Price&#10;Tennessee Whiskey, Chris Stapleton, Country, 10.00"
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
               className="input-field"
-              style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', marginBottom: '1.5rem', resize: 'vertical' }}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', marginBottom: '1.25rem', resize: 'vertical' }}
             />
 
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>

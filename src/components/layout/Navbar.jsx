@@ -107,7 +107,8 @@ export default function Navbar() {
       borderBottom: '1px solid var(--border-subtle)',
       position: 'sticky',
       top: 0,
-      zIndex: 100
+      zIndex: 100,
+      paddingTop: 'env(safe-area-inset-top, 0px)',
     }}>
       <div className="container nav-inner-container" style={{
         display: 'flex',

@@ -77,7 +77,10 @@ export const handler = async (event) => {
     await Promise.all(
       subs.map(async (row) => {
         try {
-          await webpush.sendNotification(row.subscription, payload);
+          await webpush.sendNotification(row.subscription, payload, {
+            TTL: 86400,
+            urgency: 'high',
+          });
           sent += 1;
         } catch (pushErr) {
           if (pushErr.statusCode === 404 || pushErr.statusCode === 410) {
