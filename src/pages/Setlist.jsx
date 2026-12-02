@@ -69,13 +69,20 @@ export default function Setlist() {
   const [suggestions, setSuggestions] = useState([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSearchField, setActiveSearchField] = useState(null); // 'title' | 'artist' | null
   const [isEditingGenre, setIsEditingGenre] = useState(false);
 
-  // Debounced live catalog suggestions while typing song title
+  // Debounced live catalog suggestions while typing song title or artist
   useEffect(() => {
-    if (!showAddModal || !formData.title || formData.title.trim().length < 2) {
-      setSuggestions([]);
-      setShowSuggestions(false);
+    const titleTrim = (formData.title || '').trim();
+    const artistTrim = (formData.artist || '').trim();
+    const hasEnoughQuery = titleTrim.length >= 2 || artistTrim.length >= 2;
+
+    if (!showAddModal || !activeSearchField || !hasEnoughQuery) {
+      if (!hasEnoughQuery) {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
       setLoadingSuggestions(false);
       return;
     }
@@ -84,11 +91,17 @@ export default function Setlist() {
     const timer = setTimeout(async () => {
       setLoadingSuggestions(true);
       try {
-        const results = await searchSongSuggestions(formData.title.trim(), 5);
+        const combined = [titleTrim, artistTrim && artistTrim.toLowerCase() !== 'original' ? artistTrim : '']
+          .filter(Boolean)
+          .join(' ');
+        let results = await searchSongSuggestions(combined, 8);
+        // If combined title+artist returned nothing and user is typing artist, try artist alone
+        if ((!results || results.length === 0) && activeSearchField === 'artist' && artistTrim.length >= 2) {
+          results = await searchSongSuggestions(artistTrim, 8);
+        }
         if (isCurrent) {
-          setSuggestions(results);
-          // Show suggestions only if user is actively searching
-          setShowSuggestions(results && results.length > 0);
+          setSuggestions(results || []);
+          setShowSuggestions(Boolean(results && results.length > 0));
         }
       } catch (err) {
         // silent fallback
@@ -101,7 +114,7 @@ export default function Setlist() {
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [formData.title, showAddModal]);
+  }, [formData.title, formData.artist, showAddModal, activeSearchField]);
 
   // Tapping a suggestion fills title, ORIGINAL artist, and genre (never band name!)
   const handleSelectSuggestion = (item) => {
@@ -115,6 +128,7 @@ export default function Setlist() {
     setDetectedMeta(item);
     setSuggestions([]);
     setShowSuggestions(false);
+    setActiveSearchField(null);
     setIsEditingGenre(false);
   };
 
@@ -1072,9 +1086,11 @@ export default function Setlist() {
                   value={formData.title}
                   onChange={(e) => {
                     setFormData({ ...formData, title: e.target.value });
+                    setActiveSearchField('title');
                     setShowSuggestions(true);
                   }}
                   onFocus={() => {
+                    setActiveSearchField('title');
                     if (suggestions.length > 0) setShowSuggestions(true);
                   }}
                   className="input-field"
@@ -1082,8 +1098,8 @@ export default function Setlist() {
                   autoComplete="off"
                 />
 
-                {/* Suggestions Dropdown List */}
-                {showSuggestions && suggestions.length > 0 && (
+                {/* Suggestions Dropdown List (when typing Title) */}
+                {showSuggestions && activeSearchField === 'title' && suggestions.length > 0 && (
                   <div style={{
                     position: 'absolute',
                     top: '100%',
@@ -1192,7 +1208,7 @@ export default function Setlist() {
               </div>
 
               {/* Original Artist / Band Field */}
-              <div style={{ marginBottom: '1.25rem' }}>
+              <div style={{ marginBottom: '1.25rem', position: 'relative' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
                   <label className="label" style={{ marginBottom: 0 }}>Original Artist / Band</label>
                   <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>e.g. Stevie Wonder (Never your band name)</span>
@@ -1201,10 +1217,95 @@ export default function Setlist() {
                   type="text"
                   placeholder="Original Artist (or leave as Original for custom songs)"
                   value={formData.artist}
-                  onChange={(e) => setFormData({ ...formData, artist: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, artist: e.target.value });
+                    setActiveSearchField('artist');
+                    setShowSuggestions(true);
+                  }}
+                  onFocus={() => {
+                    setActiveSearchField('artist');
+                    if (suggestions.length > 0) setShowSuggestions(true);
+                  }}
                   onBlur={() => triggerAutoGenre(formData.title, formData.artist)}
                   className="input-field"
+                  autoComplete="off"
                 />
+
+                {/* Suggestions Dropdown List (when typing Artist) */}
+                {showSuggestions && activeSearchField === 'artist' && suggestions.length > 0 && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: 0,
+                    right: 0,
+                    zIndex: 60,
+                    background: '#0b1120',
+                    border: '1px solid rgba(59, 130, 246, 0.45)',
+                    borderRadius: 'var(--radius-md)',
+                    boxShadow: '0 16px 36px rgba(0, 0, 0, 0.85)',
+                    marginTop: '6px',
+                    maxHeight: '240px',
+                    overflowY: 'auto'
+                  }}>
+                    <div style={{
+                      padding: '0.45rem 0.75rem',
+                      fontSize: '0.72rem',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      color: '#60a5fa',
+                      fontWeight: 700,
+                      background: 'rgba(59, 130, 246, 0.12)',
+                      borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}>
+                      <span>Matches for &ldquo;{formData.title || formData.artist}&rdquo;:</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowSuggestions(false)}
+                        style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                    {suggestions.map((item, i) => (
+                      <div
+                        key={i}
+                        onClick={() => handleSelectSuggestion(item)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.75rem',
+                          padding: '0.65rem 0.85rem',
+                          cursor: 'pointer',
+                          borderBottom: i < suggestions.length - 1 ? '1px solid rgba(255, 255, 255, 0.05)' : 'none',
+                        }}
+                      >
+                        {item.artworkUrl ? (
+                          <img src={item.artworkUrl} alt={item.title} style={{ width: '36px', height: '36px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0 }} />
+                        ) : (
+                          <div style={{ width: '36px', height: '36px', borderRadius: '6px', background: 'rgba(59, 130, 246, 0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <Music2 size={16} color="#60a5fa" />
+                          </div>
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {item.title}
+                          </div>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            Original Artist: <strong style={{ color: '#93c5fd' }}>{item.artist}</strong>
+                          </div>
+                        </div>
+                        {item.genre && (
+                          <span className="badge badge-blue" style={{ fontSize: '0.68rem', padding: '0.2rem 0.45rem', flexShrink: 0 }}>
+                            {item.genre}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Real-Time Live Catalog Match & Auto-Detected Cover Art + Genre Preview */}

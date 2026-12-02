@@ -45,6 +45,12 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.songs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   band_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -156,6 +162,19 @@ DO $$ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Anyone can delete push subscriptions') THEN
     CREATE POLICY "Anyone can delete push subscriptions" ON public.push_subscriptions FOR DELETE USING (true);
+  END IF;
+END $$;
+
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'App settings are readable') THEN
+    CREATE POLICY "App settings are readable" ON public.app_settings FOR SELECT USING (true);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'App settings are insertable') THEN
+    CREATE POLICY "App settings are insertable" ON public.app_settings FOR INSERT WITH CHECK (true);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'App settings are updatable') THEN
+    CREATE POLICY "App settings are updatable" ON public.app_settings FOR UPDATE USING (true);
   END IF;
 END $$;
 

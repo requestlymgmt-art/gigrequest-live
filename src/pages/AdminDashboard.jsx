@@ -58,12 +58,29 @@ export default function AdminDashboard() {
 
   // Sync custom passcode from persistent cloud storage on load
   useEffect(() => {
-    supabase
-      .from('profiles')
-      .select('announcement_banner')
-      .eq('id', DEMO_BAND_ID)
-      .single()
-      .then(({ data }) => {
+    const syncRemotePasscode = async () => {
+      try {
+        const { data: settingData } = await supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'admin_passcode')
+          .maybeSingle();
+
+        if (settingData?.value) {
+          setActivePasscode(settingData.value);
+          try {
+            localStorage.setItem('requestly_admin_passcode', settingData.value);
+          } catch {}
+          return;
+        }
+
+        // Fallback to legacy DEMO_BAND_ID announcement_banner storage
+        const { data } = await supabase
+          .from('profiles')
+          .select('announcement_banner')
+          .eq('id', DEMO_BAND_ID)
+          .maybeSingle();
+
         if (data?.announcement_banner?.startsWith('ADMIN_PASS:')) {
           const pass = data.announcement_banner.replace('ADMIN_PASS:', '').trim();
           if (pass) {
@@ -73,8 +90,11 @@ export default function AdminDashboard() {
             } catch {}
           }
         }
-      })
-      .catch((err) => console.warn('Could not sync remote admin passcode:', err));
+      } catch (err) {
+        console.warn('Could not sync remote admin passcode:', err);
+      }
+    };
+    syncRemotePasscode();
   }, []);
 
   // Change Passcode Modal States
@@ -140,13 +160,37 @@ export default function AdminDashboard() {
       localStorage.setItem('requestly_admin_passcode', newPass);
       setActivePasscode(newPass);
 
-      // Persist across devices in Supabase
-      await supabase
-        .from('profiles')
-        .update({ announcement_banner: `ADMIN_PASS:${newPass}` })
-        .eq('id', DEMO_BAND_ID);
+      // Persist across all devices in Supabase app_settings
+      let cloudSaved = false;
+      const { error: settingErr } = await supabase
+        .from('app_settings')
+        .upsert(
+          { key: 'admin_passcode', value: newPass, updated_at: new Date().toISOString() },
+          { onConflict: 'key' }
+        );
 
-      toast.success('Admin passcode updated successfully!');
+      if (!settingErr) {
+        cloudSaved = true;
+      } else {
+        // Fallback to legacy DEMO_BAND_ID update
+        const { data: updatedRows, error: profErr } = await supabase
+          .from('profiles')
+          .update({ announcement_banner: `ADMIN_PASS:${newPass}` })
+          .eq('id', DEMO_BAND_ID)
+          .select('id');
+        if (!profErr && updatedRows && updatedRows.length > 0) {
+          cloudSaved = true;
+        }
+      }
+
+      if (cloudSaved) {
+        toast.success('Admin passcode updated across all devices!');
+      } else {
+        toast('Passcode saved on this device, but cloud sync requires running the app_settings SQL in Supabase.', {
+          icon: '⚠️',
+          duration: 6000,
+        });
+      }
       setShowPasscodeModal(false);
       setCurrentPasscode('');
       setNewPasscode('');
