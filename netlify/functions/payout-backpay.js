@@ -93,7 +93,20 @@ export const handler = async (event) => {
       }
 
       // Check destination account capabilities and bank status
-      const acct = await stripe.accounts.retrieve(destinationAccountId);
+      let acct;
+      try {
+        acct = await stripe.accounts.retrieve(destinationAccountId);
+      } catch (acctErr) {
+        return {
+          statusCode: 400,
+          headers,
+          body: JSON.stringify({
+            success: false,
+            error: `Stripe account ${destinationAccountId} is not accessible from this platform key (access was revoked or it belongs to a different Stripe account). Have the band re-connect Stripe Express in their Profile Settings.`,
+          }),
+        };
+      }
+
       const hasExternalAccount = Boolean(
         (acct.external_accounts?.data && acct.external_accounts.data.length > 0) ||
         (acct.external_accounts?.total_count && acct.external_accounts.total_count > 0)
@@ -107,6 +120,20 @@ export const handler = async (event) => {
           body: JSON.stringify({
             success: false,
             error: `Stripe cannot transfer funds to ${destinationAccountId} yet because the musician has not connected their bank account or debit card. Stripe requires them to complete their bank setup first.`,
+          }),
+        };
+      }
+
+      // Check available platform balance before attempting transfer
+      const balance = await stripe.balance.retrieve();
+      const usdAvailable = (balance.available || []).find((b) => b.currency === 'usd')?.amount || 0;
+      if (usdAvailable < amountCents) {
+        return {
+          statusCode: 400,
+          headers,
+          body: JSON.stringify({
+            success: false,
+            error: `Insufficient available Stripe platform balance ($${(usdAvailable / 100).toFixed(2)} available, $${(amountCents / 100).toFixed(2)} requested). Note: payments processed with automatic Stripe Connect splitting (transfer_data) are already sent directly to the band's Stripe account.`,
           }),
         };
       }
