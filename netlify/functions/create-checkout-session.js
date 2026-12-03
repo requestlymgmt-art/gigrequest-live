@@ -88,6 +88,7 @@ export const handler = async (event) => {
           fanFee: (fanFee || 0).toString(),
           totalCharged: (amount || 0).toString(),
           isDirectTip: isDirectTip ? 'true' : 'false',
+          payoutStatus: 'held',
         },
         payment_intent_data: {
           capture_method: 'automatic',
@@ -106,18 +107,23 @@ export const handler = async (event) => {
         cancel_url: `${origin}/live/${slug}?payment_cancelled=true${requestId ? `&req_id=${requestId}` : ''}`,
       };
 
-      // Direct payout to band via Stripe Connect if account is linked and ready
+      // Direct payout to band via Stripe Connect if account is linked and ready (charges_enabled & payouts_enabled)
+      const artistNetInCents = artistNet
+        ? Math.round(Number(artistNet) * 100)
+        : Math.round((Number(songPrice || 0) + Number(tipAmount || 0)) * 100);
+
       if (bandStripeAccountId && bandStripeAccountId.startsWith('acct_') && !bandStripeAccountId.startsWith('acct_test_')) {
         try {
           const dest = await stripe.accounts.retrieve(bandStripeAccountId);
-          if (dest && dest.charges_enabled) {
-            sessionParams.payment_intent_data.application_fee_amount = feeInCents;
+          if (dest && dest.charges_enabled && dest.payouts_enabled && artistNetInCents > 0) {
             sessionParams.payment_intent_data.transfer_data = {
               destination: bandStripeAccountId,
+              amount: artistNetInCents,
             };
+            sessionParams.metadata.payoutStatus = 'split';
           }
         } catch (e) {
-          console.warn('Destination account not ready, funds securely collected in platform account:', e.message);
+          console.warn('Destination account not ready, holding funds in platform account:', e.message);
         }
       }
 

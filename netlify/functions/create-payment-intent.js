@@ -106,17 +106,29 @@ export const handler = async (event) => {
           isDirectTip: isDirectTip ? 'true' : 'false',
           requestlyFee: (requestlyFee || 0).toString(),
           idempotencyKey: idempotencyKey || '',
+          payoutStatus: 'held',
         },
       };
 
       // Direct Stripe Connect Split:
       // Band receives 100% of their song price and tip via transfer_data.amount!
       // Requestly platform receives the full platform fee, and Stripe fees are covered transparently by the fan.
+      // If the band is not yet connected/enabled (charges_enabled & payouts_enabled), hold in platform account until onboarding completes.
       if (bandStripeAccountId && bandStripeAccountId.startsWith('acct_') && !bandStripeAccountId.startsWith('acct_test_')) {
-        paymentIntentParams.transfer_data = {
-          destination: bandStripeAccountId,
-          amount: artistNetInCents,
-        };
+        try {
+          const destAcct = await stripe.accounts.retrieve(bandStripeAccountId);
+          if (destAcct && destAcct.charges_enabled && destAcct.payouts_enabled) {
+            paymentIntentParams.transfer_data = {
+              destination: bandStripeAccountId,
+              amount: artistNetInCents,
+            };
+            paymentIntentParams.metadata.payoutStatus = 'split';
+          } else {
+            console.warn(`Band account ${bandStripeAccountId} not yet enabled for payouts, holding funds on platform.`);
+          }
+        } catch (acctErr) {
+          console.warn(`Could not retrieve band account ${bandStripeAccountId}, holding funds on platform:`, acctErr.message);
+        }
       }
 
       let paymentIntent;
@@ -125,10 +137,11 @@ export const handler = async (event) => {
       try {
         paymentIntent = await stripe.paymentIntents.create(paymentIntentParams, stripeOptions);
       } catch (piErr) {
-        // If the connected account has not yet finished bank setup, safely collect on platform so checkout succeeds
+        // If the connected account has not yet finished bank setup, safely collect on platform and mark as held
         if (paymentIntentParams.transfer_data && piErr.message && (piErr.message.includes('destination') || piErr.message.includes('transfers'))) {
-          console.warn('Destination account not ready for direct split, collecting on platform:', piErr.message);
+          console.warn('Destination account not ready for direct split, holding on platform:', piErr.message);
           delete paymentIntentParams.transfer_data;
+          paymentIntentParams.metadata.payoutStatus = 'held';
           const fallbackOptions = idempotencyKey ? { idempotencyKey: `pi_fallback_${idempotencyKey}` } : undefined;
           paymentIntent = await stripe.paymentIntents.create(paymentIntentParams, fallbackOptions);
         } else {
@@ -143,6 +156,7 @@ export const handler = async (event) => {
           success: true,
           clientSecret: paymentIntent.client_secret,
           paymentIntentId: paymentIntent.id,
+          payoutStatus: paymentIntentParams.metadata.payoutStatus,
           captureMethod: 'automatic',
           mode: 'live_stripe',
         }),

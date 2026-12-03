@@ -36,6 +36,8 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS venue_pin TEXT DEFAULT '';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS active_performer_id UUID;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS next_performer_name TEXT DEFAULT '';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS next_performer_time TEXT DEFAULT '';
+ALTER TABLE public.requests ADD COLUMN IF NOT EXISTS payout_status TEXT DEFAULT 'split';
+ALTER TABLE public.requests ADD COLUMN IF NOT EXISTS stripe_transfer_id TEXT DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -81,6 +83,8 @@ CREATE TABLE IF NOT EXISTS public.requests (
   payment_status TEXT DEFAULT 'paid',
   payment_method TEXT DEFAULT 'stripe',
   stripe_payment_id TEXT DEFAULT '',
+  payout_status TEXT DEFAULT 'split',
+  stripe_transfer_id TEXT DEFAULT '',
   event_id UUID,
   is_pinned BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,

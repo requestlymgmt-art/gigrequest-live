@@ -4,6 +4,7 @@
 import Stripe from 'stripe';
 import webpush from 'web-push';
 import { createClient } from '@supabase/supabase-js';
+import { releaseHeldPayouts } from './lib/releaseHeldPayouts.js';
 
 const DEFAULT_VAPID_PUBLIC = 'BO5inIrPCBheyBUA60bo5pVehJCSg_aqBLSAxp_VEbqQSQDShwScvvYi_uRrcxRW7xfAlvKLJ2MCScw82d6qGrY';
 const DEFAULT_VAPID_PRIVATE = 'UQuQMp2UyLaxuJBTYzS9jUVF7GrFVPSpkvc37OTLA3w';
@@ -132,13 +133,14 @@ export const handler = async (event) => {
             song_title: meta.songTitle,
             song_artist: meta.songArtist || '',
             fan_name: meta.fanName || 'Fan',
-            fanMessage: meta.fanMessage || '',
+            fan_message: meta.fanMessage || '',
             song_price: resolvedSongPrice,
             tip_amount: resolvedTipAmount,
             fan_fee: Number(meta.fanFee || 0),
             total_paid: Number(pi.amount) / 100,
             status: 'pending',
             payment_status: 'authorized',
+            payout_status: meta.payoutStatus || 'split',
             payment_method: pi.payment_method_types?.[0] || 'apple_pay',
             stripe_payment_id: pi.id,
           });
@@ -196,6 +198,7 @@ export const handler = async (event) => {
             total_paid: Number(pi.amount) / 100,
             status: isTip ? 'completed' : 'pending',
             payment_status: 'paid',
+            payout_status: meta.payoutStatus || 'split',
             payment_method: pi.payment_method_types?.[0] || 'apple_pay',
             stripe_payment_id: pi.id,
           });
@@ -241,13 +244,47 @@ export const handler = async (event) => {
           .update({
             payment_status: isTip ? 'paid' : 'authorized',
             status: isTip ? 'completed' : 'pending',
+            payout_status: meta.payoutStatus || 'split',
             stripe_payment_id: session.id,
           })
           .eq('id', requestId);
       }
     }
 
-    // 4. Payment Failed or Cancelled - Remove from DB so performer NEVER sees it
+    // 4. Connected Account Updated - Auto-release all held payouts once charges_enabled & payouts_enabled are true
+    else if (eventType === 'account.updated') {
+      const acct = stripeEvent.data.object;
+      if (acct?.id && acct.charges_enabled && acct.payouts_enabled) {
+        await releaseHeldPayouts(stripe, supabase, acct.id, acct.metadata?.bandId);
+      }
+    }
+
+    // 5. Platform Balance Available - Retry any held payouts that were waiting on funds to clear
+    else if (eventType === 'balance.available') {
+      const { data: heldRows } = await supabase
+        .from('requests')
+        .select('band_id')
+        .eq('payout_status', 'held')
+        .in('payment_status', ['paid', 'authorized'])
+        .neq('status', 'declined');
+
+      const uniqueBandIds = Array.from(new Set((heldRows || []).map((r) => r.band_id).filter(Boolean)));
+      if (uniqueBandIds.length > 0) {
+        const { data: connectedBands } = await supabase
+          .from('profiles')
+          .select('id, stripe_account_id')
+          .in('id', uniqueBandIds)
+          .neq('stripe_account_id', '');
+
+        for (const band of connectedBands || []) {
+          if (band.stripe_account_id && band.stripe_account_id.startsWith('acct_')) {
+            await releaseHeldPayouts(stripe, supabase, band.stripe_account_id, band.id);
+          }
+        }
+      }
+    }
+
+    // 6. Payment Failed or Cancelled - Remove from DB so performer NEVER sees it
     else if (
       eventType === 'payment_intent.payment_failed' ||
       eventType === 'payment_intent.canceled'
