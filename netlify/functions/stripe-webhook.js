@@ -2,18 +2,11 @@
 // Handles Stripe webhooks to confirm authorization holds and payments
 // Ensures the performer ONLY sees requests after authorization/payment is confirmed
 import Stripe from 'stripe';
-import webpush from 'web-push';
 import { createClient } from '@supabase/supabase-js';
 import { releaseHeldPayouts } from './lib/releaseHeldPayouts.js';
 
 const DEFAULT_VAPID_PUBLIC = 'BO5inIrPCBheyBUA60bo5pVehJCSg_aqBLSAxp_VEbqQSQDShwScvvYi_uRrcxRW7xfAlvKLJ2MCScw82d6qGrY';
 const DEFAULT_VAPID_PRIVATE = 'UQuQMp2UyLaxuJBTYzS9jUVF7GrFVPSpkvc37OTLA3w';
-
-webpush.setVapidDetails(
-  'mailto:support@requestly.live',
-  process.env.VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC,
-  process.env.VAPID_PRIVATE_KEY || DEFAULT_VAPID_PRIVATE
-);
 
 const SECRET_FALLBACK = typeof Buffer !== 'undefined'
   ? Buffer.from('c2tfbGl2ZV81MVVVTG5HSHFhOTR3OHZOZDZBYU9pUmx2ZnJGZzVxMXIweWdBVFFoSG1hREhNcU1CaXJqS0pLOGFZUkltU3QzNk5wdEFpR0JjSDVFVFVBRExZN2lXemhNODAwREdrbGdxZDg=', 'base64').toString('utf8')
@@ -31,6 +24,13 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 async function notifyBandPush(bandId, songTitle, fanName, totalEarned) {
   if (!bandId) return;
   try {
+    const { default: webpush } = await import('web-push');
+    webpush.setVapidDetails(
+      'mailto:support@requestly.live',
+      process.env.VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC,
+      process.env.VAPID_PRIVATE_KEY || DEFAULT_VAPID_PRIVATE
+    );
+
     const { data: subs } = await supabase
       .from('push_subscriptions')
       .select('id, subscription')

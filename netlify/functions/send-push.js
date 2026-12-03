@@ -1,6 +1,5 @@
 // netlify/functions/send-push.js
 // Sends Web Push notifications to a band's subscribed devices even when the phone is locked or in another app.
-import webpush from 'web-push';
 import { createClient } from '@supabase/supabase-js';
 
 const DEFAULT_VAPID_PUBLIC = 'BO5inIrPCBheyBUA60bo5pVehJCSg_aqBLSAxp_VEbqQSQDShwScvvYi_uRrcxRW7xfAlvKLJ2MCScw82d6qGrY';
@@ -8,12 +7,6 @@ const DEFAULT_VAPID_PRIVATE = 'UQuQMp2UyLaxuJBTYzS9jUVF7GrFVPSpkvc37OTLA3w';
 
 const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC;
 const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || DEFAULT_VAPID_PRIVATE;
-
-webpush.setVapidDetails(
-  'mailto:support@requestly.live',
-  vapidPublicKey,
-  vapidPrivateKey
-);
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://szcsiadugzhlfgoirkfw.supabase.co';
 const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6Y3NpYWR1Z3pobGZnb2lya2Z3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1ODg0NDMsImV4cCI6MjEwOTE2NDQ0M30.44sSbnyZt_7kBIawD8woT_2NKujtqbLo5gt1BMHjwVI';
@@ -70,6 +63,13 @@ export const handler = async (event) => {
       url,
       tag: tag || `req-${Date.now()}`,
     });
+
+    const { default: webpush } = await import('web-push');
+    webpush.setVapidDetails(
+      'mailto:support@requestly.live',
+      vapidPublicKey,
+      vapidPrivateKey
+    );
 
     let sent = 0;
     const expiredIds = [];
