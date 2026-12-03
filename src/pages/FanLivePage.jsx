@@ -776,22 +776,22 @@ export default function FanLivePage() {
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               {!isDeclined && <span className="live-pulse" />}
-              <span style={{ fontSize: '0.88rem', color: isDeclined ? '#fca5a5' : '#fff', fontWeight: 700 }}>
-                Status: {isDeclined
-                  ? '❌ Declined by Band — Full Payment Refunded'
+              <span style={{ fontSize: '0.88rem', color: isDeclined ? '#fca5a5' : '#fff', fontWeight: 700, lineHeight: 1.45 }}>
+                {isDeclined
+                  ? `Sorry, "${band?.band_name || 'the band'}" was not able to play this one. Please choose another from the list or suggest another song.`
                   : activeRequestTrack.status === 'playing'
-                    ? '🎸 NOW PLAYING ON STAGE!'
+                    ? 'Status: 🎸 NOW PLAYING ON STAGE!'
                     : activeRequestTrack.status === 'up_next'
-                      ? '⚡ UP NEXT ON STAGE!'
+                      ? 'Status: ⚡ UP NEXT ON STAGE!'
                       : activeRequestTrack.status === 'completed'
-                        ? '✅ PLAYED! THANK YOU!'
-                        : '⏳ In Band\'s Live Queue'}
+                        ? 'Status: ✅ PLAYED! THANK YOU!'
+                        : 'Status: ⏳ In Band\'s Live Queue'}
               </span>
             </div>
           </div>
-          <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: '0.45rem' }}>
+          <div style={{ fontSize: '0.78rem', color: isDeclined ? '#cbd5e1' : '#94a3b8', marginTop: '0.5rem', lineHeight: 1.45 }}>
             {isDeclined
-              ? 'Your payment has been refunded automatically. Feel free to request another song from the setlist!'
+              ? "Don't worry! You are refunded automatically when the band doesn't play your song!"
               : '💡 Your request stays visible here even if you refresh this page. Status updates live as the band plays!'}
           </div>
         </div>
