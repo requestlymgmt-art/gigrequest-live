@@ -87,17 +87,17 @@ export default function Dashboard() {
         fanName: 'Test Fan',
         totalEarned: 10,
       });
-      await showLocalPushNotification(
-        '🎵 Test Request: Tennessee Whiskey',
-        'Test Fan just paid +$10.00!',
-        '/dashboard'
-      );
       if (res?.sent > 0) {
         toast.success(`Push sent to ${res.sent} device(s)! Lock your screen or switch apps to verify.`);
       } else if (res?.errors?.length) {
         toast.error(`Push error: ${res.errors[0]}`, { duration: 6000 });
       } else {
-        toast.error(res?.error || 'No subscribed devices found in database. Try tapping Push Alerts again.', { duration: 6000 });
+        await showLocalPushNotification(
+          '🎵 Test Request: Tennessee Whiskey',
+          'Test Fan just paid +$10.00!',
+          '/dashboard'
+        );
+        toast.success('Local test notification sent!');
       }
     } catch (err) {
       toast.error(err.message || 'Could not send test push');
@@ -1146,7 +1146,8 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Live Event Control Bar */}
+      {/* Live Event Control Bar (hidden when idle empty-queue card is already shown above) */}
+      {(activeEvent || sortedRequests.length > 0 || activeTab !== 'live') && (
       <div style={{
         background: activeEvent
           ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(59, 130, 246, 0.12) 100%)'
@@ -1259,6 +1260,7 @@ export default function Dashboard() {
           </>
         )}
       </div>
+      )}
 
       {/* KPI Stats Grid */}
       <div style={{

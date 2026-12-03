@@ -355,9 +355,22 @@ export default function FanLivePage() {
     }
   }, [storageKey]);
 
-  // Realtime subscription for active fan request tracking
+  // Realtime subscription + 10s polling fallback for active fan request tracking
   useEffect(() => {
     if (!activeRequestTrack?.id) return;
+
+    const refreshTrackedRequest = async () => {
+      try {
+        const { data: freshReq } = await supabase
+          .from('requests')
+          .select('*')
+          .eq('id', activeRequestTrack.id)
+          .maybeSingle();
+        if (freshReq) {
+          updateActiveRequestTrack(freshReq);
+        }
+      } catch {}
+    };
 
     const channel = supabase
       .channel(`fan_track_${activeRequestTrack.id}`)
@@ -376,13 +389,18 @@ export default function FanLivePage() {
             toast('🎸 The band is now playing your request!', { icon: '🔥', duration: 6000 });
           } else if (payload.new.status === 'completed') {
             toast.success('Your song request was completed! Thank you!');
+          } else if (payload.new.status === 'declined') {
+            toast('Your request was declined and your payment was refunded.', { icon: 'ℹ️', duration: 6000 });
           }
         }
       )
       .subscribe();
 
+    const pollTimer = setInterval(refreshTrackedRequest, 10000);
+
     return () => {
       supabase.removeChannel(channel);
+      clearInterval(pollTimer);
     };
   }, [activeRequestTrack?.id]);
 
@@ -697,18 +715,35 @@ export default function FanLivePage() {
       </div>
 
       {/* Active Fan Request Tracker Banner (Persists across page refresh via localStorage) */}
-      {activeRequestTrack && (
+      {activeRequestTrack && (() => {
+        const isDeclined =
+          activeRequestTrack.status === 'declined' ||
+          activeRequestTrack.payment_status === 'refunded' ||
+          activeRequestTrack.payment_status === 'cancelled';
+
+        return (
         <div className="glass-card" style={{
           marginBottom: '1.25rem',
           padding: '1.25rem',
-          background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(18, 20, 30, 0.98))',
-          borderColor: '#10b981',
+          background: isDeclined
+            ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(18, 20, 30, 0.98))'
+            : 'linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(18, 20, 30, 0.98))',
+          borderColor: isDeclined ? '#ef4444' : '#10b981',
           borderWidth: '1.5px',
-          boxShadow: '0 0 25px rgba(16, 185, 129, 0.3)'
+          boxShadow: isDeclined ? '0 0 25px rgba(239, 68, 68, 0.25)' : '0 0 25px rgba(16, 185, 129, 0.3)'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              ✓ THE BAND HAS GOT YOUR REQUEST!
+            <span style={{
+              fontSize: '0.82rem',
+              fontWeight: 800,
+              color: isDeclined ? '#f87171' : '#34d399',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem'
+            }}>
+              {isDeclined ? '✕ REQUEST DECLINED & REFUNDED' : '✓ THE BAND HAS GOT YOUR REQUEST!'}
             </span>
             <button
               onClick={() => updateActiveRequestTrack(null)}
@@ -740,17 +775,28 @@ export default function FanLivePage() {
             border: '1px solid rgba(255, 255, 255, 0.08)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span className="live-pulse" />
-              <span style={{ fontSize: '0.88rem', color: '#fff', fontWeight: 700 }}>
-                Status: {activeRequestTrack.status === 'playing' ? '🎸 NOW PLAYING ON STAGE!' : activeRequestTrack.status === 'up_next' ? '⚡ UP NEXT ON STAGE!' : activeRequestTrack.status === 'completed' ? '✅ PLAYED! THANK YOU!' : '⏳ In Band\'s Live Queue'}
+              {!isDeclined && <span className="live-pulse" />}
+              <span style={{ fontSize: '0.88rem', color: isDeclined ? '#fca5a5' : '#fff', fontWeight: 700 }}>
+                Status: {isDeclined
+                  ? '❌ Declined by Band — Full Payment Refunded'
+                  : activeRequestTrack.status === 'playing'
+                    ? '🎸 NOW PLAYING ON STAGE!'
+                    : activeRequestTrack.status === 'up_next'
+                      ? '⚡ UP NEXT ON STAGE!'
+                      : activeRequestTrack.status === 'completed'
+                        ? '✅ PLAYED! THANK YOU!'
+                        : '⏳ In Band\'s Live Queue'}
               </span>
             </div>
           </div>
           <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: '0.45rem' }}>
-            💡 Your request stays visible here even if you refresh this page. Status updates live as the band plays!
+            {isDeclined
+              ? 'Your payment has been refunded automatically. Feel free to request another song from the setlist!'
+              : '💡 Your request stays visible here even if you refresh this page. Status updates live as the band plays!'}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Setlist Search & Filters */}
       <div style={{ marginBottom: '1rem' }}>
