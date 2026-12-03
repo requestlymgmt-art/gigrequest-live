@@ -1393,6 +1393,19 @@ export default function FanLivePage() {
                       toast.success('🎉 Song request submitted with Apple Pay / Card!');
                       if (createdRequest) {
                         updateActiveRequestTrack(createdRequest);
+                        triggerBandPushNotification({
+                          bandId: band.id,
+                          songTitle: createdRequest.song_title || completedTitle,
+                          fanName: createdRequest.fan_name || fanName.trim(),
+                          totalEarned: (Number(createdRequest.song_price) || 0) + (Number(createdRequest.tip_amount) || 0),
+                        });
+                      } else {
+                        triggerBandPushNotification({
+                          bandId: band.id,
+                          songTitle: completedTitle || 'Song Request',
+                          fanName: fanName.trim(),
+                          totalEarned: baseSongPrice + effectiveTip,
+                        });
                       }
                     }}
                     onCancel={() => {
@@ -1576,6 +1589,12 @@ export default function FanLivePage() {
                         if (tipReq) {
                           updateActiveRequestTrack(tipReq);
                         }
+                        triggerBandPushNotification({
+                          bandId: band.id,
+                          songTitle: '💖 Direct Tip to the Band',
+                          fanName: fanName.trim(),
+                          totalEarned: liveTipVal,
+                        });
                       }}
                       onCancel={() => {
                         setShowDirectTipModal(false);

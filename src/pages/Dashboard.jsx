@@ -479,7 +479,7 @@ export default function Dashboard() {
     }
   };
 
-  // Current Event Requests (empty if no active event, eliminating fake test numbers)
+  // Current Event Requests (used for event KPIs & completed tab)
   const currentEventRequests = activeEvent
     ? requests.filter((r) => {
       if (r.event_id && r.event_id === activeEvent.id) return true;
@@ -487,6 +487,15 @@ export default function Dashboard() {
       return false;
     })
     : [];
+
+  // Live Queue ALWAYS shows all active unplayed requests (pending, up_next, playing) so bands never miss a request
+  const liveQueueRequests = requests.filter(
+    (r) =>
+      (r.status === 'pending' || r.status === 'up_next' || r.status === 'playing') &&
+      r.payment_status !== 'failed' &&
+      r.payment_status !== 'cancelled' &&
+      r.payment_status !== 'refunded'
+  );
 
   // KPIs scoped strictly to current event (or $0 if no active event, excluding declined/refunded)
   const capturedRequests = currentEventRequests.filter(
@@ -506,15 +515,19 @@ export default function Dashboard() {
   );
   const totalEarnings = capturedEarnings + heldEarnings;
 
-  const queueCount = currentEventRequests.filter(
-    (r) => r.status === 'pending' || r.status === 'up_next' || r.status === 'playing'
-  ).length;
+  const queueCount = liveQueueRequests.length;
   const completedCount = currentEventRequests.filter((r) => r.status === 'completed').length;
 
   // Scoped requests:
-  // 'live' and 'completed' tabs strictly scope to current event.
+  // 'live' tab always shows all active pending/up_next/playing requests so none are ever missed.
+  // 'completed' tab scopes to current event.
   // 'all' tab shows complete history across events.
-  const targetScopeRequests = activeTab === 'all' ? requests : currentEventRequests;
+  const targetScopeRequests =
+    activeTab === 'all'
+      ? requests
+      : activeTab === 'live'
+        ? liveQueueRequests
+        : currentEventRequests;
 
   // Filtered requests
   const filteredRequests = targetScopeRequests.filter((r) => {

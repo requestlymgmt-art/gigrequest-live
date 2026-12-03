@@ -167,6 +167,12 @@ export const handler = async (event) => {
             stripe_payment_id: pi.id,
           })
           .eq('id', requestId);
+        await notifyBandPush(
+          meta.bandId,
+          meta.isDirectTip === 'true' ? '💖 Direct Tip to the Band' : (meta.songTitle || 'Song Request'),
+          meta.fanName,
+          Number(meta.songPrice || 0) + Number(meta.tipAmount || 0)
+        );
       } else if (meta.bandId) {
         // Double-safety: If client didn't insert yet or browser closed, insert now
         const { data: existing } = await supabase
@@ -228,6 +234,12 @@ export const handler = async (event) => {
             .from('requests')
             .update({ payment_status: 'paid' })
             .eq('id', existing.id);
+          await notifyBandPush(
+            meta.bandId,
+            meta.isDirectTip === 'true' ? '💖 Direct Tip to the Band' : (meta.songTitle || 'Song Request'),
+            meta.fanName,
+            Number(meta.songPrice || 0) + Number(meta.tipAmount || 0)
+          );
         }
       }
     }
