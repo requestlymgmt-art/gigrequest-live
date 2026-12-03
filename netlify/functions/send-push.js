@@ -64,7 +64,8 @@ export const handler = async (event) => {
       tag: tag || `req-${Date.now()}`,
     });
 
-    const { default: webpush } = await import('web-push');
+    const webpushMod = await import('web-push');
+    const webpush = webpushMod.default?.setVapidDetails ? webpushMod.default : webpushMod;
     webpush.setVapidDetails(
       'mailto:support@requestly.live',
       vapidPublicKey,

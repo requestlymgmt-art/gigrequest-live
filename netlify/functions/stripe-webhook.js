@@ -24,7 +24,8 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 async function notifyBandPush(bandId, songTitle, fanName, totalEarned) {
   if (!bandId) return;
   try {
-    const { default: webpush } = await import('web-push');
+    const webpushMod = await import('web-push');
+    const webpush = webpushMod.default?.setVapidDetails ? webpushMod.default : webpushMod;
     webpush.setVapidDetails(
       'mailto:support@requestly.live',
       process.env.VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC,
