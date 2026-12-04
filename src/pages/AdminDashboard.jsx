@@ -579,8 +579,8 @@ export default function AdminDashboard() {
             />
 
             {passcodeError && (
-              <p style={{ color: '#ef4444', fontSize: '0.8rem', marginBottom: '1rem', fontWeight: 600 }}>
-                Incorrect passcode. Please try again.
+              <p style={{ color: '#ef4444', fontSize: '0.8rem', marginBottom: '1rem', fontWeight: 600, lineHeight: 1.4 }}>
+                Incorrect passcode. On a new device, use <code>requestly2026</code> unless you have created the <code>app_settings</code> table in Supabase and re-saved your custom passcode.
               </p>
             )}
 

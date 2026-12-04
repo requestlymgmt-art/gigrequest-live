@@ -365,20 +365,33 @@ export default function ProfileSettings() {
           </p>
         </div>
 
-        {formData.slug && (
-          <a
-            href={`/live/${formData.slug}`}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-outline btn-sm"
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="submit"
+            form="band-settings-form"
+            disabled={saving}
+            className="btn btn-primary btn-sm"
+            style={{ fontWeight: 700, padding: '0.55rem 1rem' }}
           >
-            <ExternalLink size={14} />
-            <span>View Public Page</span>
-          </a>
-        )}
+            <Save size={15} />
+            <span>{saving ? 'Saving...' : 'Save Settings'}</span>
+          </button>
+
+          {formData.slug && (
+            <a
+              href={`/live/${formData.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline btn-sm"
+            >
+              <ExternalLink size={14} />
+              <span>View Public Page</span>
+            </a>
+          )}
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+      <form id="band-settings-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
         {/* Band Identity Card */}
         <div className="glass-card">
           <h3 style={{ fontSize: '1.25rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1030,58 +1043,6 @@ export default function ProfileSettings() {
               )}
             </div>
           )}
-
-          {/* Social Backup Payout Handles */}
-          <div style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-              Optional Backup Handles
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-              <div>
-                <label className="label">Venmo Handle (Backup)</label>
-                <input
-                  type="text"
-                  placeholder="@your-band"
-                  value={formData.venmo_handle}
-                  onChange={(e) => setFormData({ ...formData, venmo_handle: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="label">CashApp Tag (Backup)</label>
-                <input
-                  type="text"
-                  placeholder="$yourband"
-                  value={formData.cashapp_handle}
-                  onChange={(e) => setFormData({ ...formData, cashapp_handle: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="label">Instagram Handle</label>
-                <input
-                  type="text"
-                  placeholder="@bandinstagram"
-                  value={formData.instagram_handle}
-                  onChange={(e) => setFormData({ ...formData, instagram_handle: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Save Submit Button */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            type="submit"
-            disabled={saving}
-            className="btn btn-primary btn-lg"
-            style={{ minWidth: '200px' }}
-          >
-            <Save size={18} />
-            <span>{saving ? 'Saving Changes...' : 'Save Settings'}</span>
-          </button>
         </div>
       </form>
 
