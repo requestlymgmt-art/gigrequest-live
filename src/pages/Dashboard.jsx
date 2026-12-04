@@ -639,16 +639,6 @@ export default function Dashboard() {
             <span>{pushEnabled ? 'Push Alerts On' : 'Enable Push Alerts'}</span>
           </button>
 
-          {pushEnabled && (
-            <button
-              onClick={handleTestPush}
-              className="btn btn-outline btn-sm"
-              title="Send a test push notification to this device"
-            >
-              <span>Test Push</span>
-            </button>
-          )}
-
           {deferredInstallPrompt && (
             <button
               onClick={handleInstallPwa}
@@ -669,11 +659,6 @@ export default function Dashboard() {
             <span>{soundEnabled ? 'Sound On' : 'Muted'}</span>
           </button>
 
-          <Link to="/analytics" className="btn btn-outline btn-sm" style={{ borderColor: 'rgba(16, 185, 129, 0.4)', color: '#34d399' }}>
-            <BarChart3 size={16} />
-            <span>Analytics</span>
-          </Link>
-
           <Link to="/stage-mode" className="btn btn-outline btn-sm">
             <Tv size={16} color="#3b82f6" />
             <span>Stage Mode</span>
@@ -686,12 +671,14 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Venue Stage Hub (for Venue Profiles) OR Venue PIN Check-In (for Performers) */}
-      <VenueStagePanel
-        profile={profile}
-        effectiveBandId={effectiveBandId}
-        onProfileRefresh={refreshProfile}
-      />
+      {/* Venue Stage Hub (only at top for Venue Profiles) */}
+      {profile?.profile_type === 'venue' && (
+        <VenueStagePanel
+          profile={profile}
+          effectiveBandId={effectiveBandId}
+          onProfileRefresh={refreshProfile}
+        />
+      )}
 
       {profile?.profile_type !== 'venue' && (
         <>
@@ -1344,6 +1331,13 @@ export default function Dashboard() {
           </span>
         </div>
       </div>
+
+      {/* Venue PIN Check-In (placed at bottom for Performers so it never triggers keyboard on open) */}
+      <VenueStagePanel
+        profile={profile}
+        effectiveBandId={effectiveBandId}
+        onProfileRefresh={refreshProfile}
+      />
         </>
       )}
 

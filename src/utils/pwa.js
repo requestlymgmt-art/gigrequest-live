@@ -138,7 +138,7 @@ export async function isPushSubscribed() {
   return Boolean(sub);
 }
 
-export async function triggerBandPushNotification({ bandId, songTitle, fanName, totalEarned }) {
+export async function triggerBandPushNotification({ bandId, songTitle, fanName, totalEarned, tag }) {
   if (!bandId) return { success: false, sent: 0, error: 'Missing bandId' };
   try {
     const res = await fetch('/.netlify/functions/send-push', {
@@ -149,6 +149,7 @@ export async function triggerBandPushNotification({ bandId, songTitle, fanName, 
         title: `🎵 New Request: ${songTitle || 'Song Request'}`,
         message: `${fanName || 'A fan'} just paid +$${Number(totalEarned || 0).toFixed(2)}!`,
         url: '/dashboard',
+        tag: tag || `req-${Date.now()}`,
       }),
     });
     const data = await res.json();

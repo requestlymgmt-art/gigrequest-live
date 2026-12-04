@@ -1511,54 +1511,76 @@ export default function Setlist() {
               background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(139, 92, 246, 0.1))',
               border: '1px solid rgba(59, 130, 246, 0.35)',
               borderRadius: 'var(--radius-md)',
-              padding: '0.9rem 1rem',
+              padding: '0.95rem 1rem',
               marginBottom: '1rem',
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.55rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.3rem' }}>
                 <Sparkles size={15} color="#60a5fa" />
-                <strong style={{ fontSize: '0.85rem', color: '#fff' }}>No CSV? AI Generate Setlist</strong>
+                <strong style={{ fontSize: '0.88rem', color: '#fff' }}>No CSV? AI Generate Setlist</strong>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px 85px auto', gap: '0.5rem', alignItems: 'center' }}>
-                <input
-                  type="text"
-                  placeholder="Vibe or genre (e.g. 90s Country, Classic Rock, Soul)"
-                  value={aiPrompt}
-                  onChange={(e) => setAiPrompt(e.target.value)}
-                  className="input-field"
-                  style={{ padding: '0.45rem 0.65rem', fontSize: '0.82rem' }}
-                />
-                <select
-                  value={aiCount}
-                  onChange={(e) => setAiCount(Number(e.target.value))}
-                  className="input-field"
-                  style={{ padding: '0.45rem 0.5rem', fontSize: '0.82rem' }}
-                  title="Number of songs"
-                >
-                  <option value={10}>10</option>
-                  <option value={15}>15</option>
-                  <option value={20}>20</option>
-                </select>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={aiDefaultPrice}
-                  onChange={(e) => setAiDefaultPrice(e.target.value)}
-                  className="input-field"
-                  style={{ padding: '0.45rem 0.5rem', fontSize: '0.82rem' }}
-                  title="Default price ($)"
-                  placeholder="$5"
-                />
-                <button
-                  type="button"
-                  onClick={handleGenerateAiSetlist}
-                  disabled={generatingAi}
-                  className="btn btn-primary btn-sm"
-                  style={{ whiteSpace: 'nowrap' }}
-                >
-                  <Sparkles size={14} />
-                  <span>{generatingAi ? 'Generating...' : 'AI Generate'}</span>
-                </button>
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: 1.4 }}>
+                Type a genre or vibe below, choose song count &amp; default price, and tap <strong style={{ color: '#93c5fd' }}>AI Generate</strong>. It automatically fills the list below so you can review or edit before importing.
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.72rem', color: 'var(--text-dim)', display: 'block', marginBottom: '0.25rem' }}>
+                    Genre or Vibe *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 90s Country, Classic Rock, Acoustic Pop, Soul"
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    className="input-field"
+                    style={{ width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.85rem' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'flex-end' }}>
+                  <div style={{ flex: '1 1 95px' }}>
+                    <label style={{ fontSize: '0.72rem', color: 'var(--text-dim)', display: 'block', marginBottom: '0.25rem' }}>
+                      Songs
+                    </label>
+                    <select
+                      value={aiCount}
+                      onChange={(e) => setAiCount(Number(e.target.value))}
+                      className="input-field"
+                      style={{ width: '100%', padding: '0.5rem 0.55rem', fontSize: '0.85rem' }}
+                    >
+                      <option value={10}>10 songs</option>
+                      <option value={15}>15 songs</option>
+                      <option value={20}>20 songs</option>
+                    </select>
+                  </div>
+
+                  <div style={{ flex: '1 1 85px' }}>
+                    <label style={{ fontSize: '0.72rem', color: 'var(--text-dim)', display: 'block', marginBottom: '0.25rem' }}>
+                      Default Price ($)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={aiDefaultPrice}
+                      onChange={(e) => setAiDefaultPrice(e.target.value)}
+                      className="input-field"
+                      style={{ width: '100%', padding: '0.5rem 0.55rem', fontSize: '0.85rem' }}
+                      placeholder="5.00"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleGenerateAiSetlist}
+                    disabled={generatingAi}
+                    className="btn btn-primary btn-sm"
+                    style={{ flex: '1 1 130px', justifyContent: 'center', padding: '0.55rem 0.85rem', whiteSpace: 'nowrap' }}
+                  >
+                    <Sparkles size={14} />
+                    <span>{generatingAi ? 'Generating...' : 'AI Generate'}</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1570,17 +1592,17 @@ export default function Setlist() {
               padding: '0.85rem 1rem',
               marginBottom: '1rem',
             }}>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '0.45rem' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '0.55rem' }}>
                 Quick Add Row (Exact Order: Title → Artist → Genre → Price)
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1.1fr 0.9fr 75px auto', gap: '0.45rem', alignItems: 'center' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
                 <input
                   type="text"
-                  placeholder="1. Title *"
+                  placeholder="1. Song Title *"
                   value={rowTitle}
                   onChange={(e) => setRowTitle(e.target.value)}
                   className="input-field"
-                  style={{ padding: '0.45rem 0.6rem', fontSize: '0.82rem' }}
+                  style={{ flex: '1 1 150px', padding: '0.48rem 0.65rem', fontSize: '0.84rem' }}
                 />
                 <input
                   type="text"
@@ -1588,7 +1610,7 @@ export default function Setlist() {
                   value={rowArtist}
                   onChange={(e) => setRowArtist(e.target.value)}
                   className="input-field"
-                  style={{ padding: '0.45rem 0.6rem', fontSize: '0.82rem' }}
+                  style={{ flex: '1 1 135px', padding: '0.48rem 0.65rem', fontSize: '0.84rem' }}
                 />
                 <input
                   type="text"
@@ -1596,19 +1618,19 @@ export default function Setlist() {
                   value={rowGenre}
                   onChange={(e) => setRowGenre(e.target.value)}
                   className="input-field"
-                  style={{ padding: '0.45rem 0.6rem', fontSize: '0.82rem' }}
+                  style={{ flex: '1 1 105px', padding: '0.48rem 0.65rem', fontSize: '0.84rem' }}
                 />
                 <input
                   type="number"
                   min="1"
                   step="1"
-                  placeholder="4. $"
+                  placeholder="4. Price $"
                   value={rowPrice}
                   onChange={(e) => setRowPrice(e.target.value)}
                   className="input-field"
-                  style={{ padding: '0.45rem 0.5rem', fontSize: '0.82rem' }}
+                  style={{ flex: '0 1 85px', padding: '0.48rem 0.55rem', fontSize: '0.84rem' }}
                 />
-                <button type="submit" className="btn btn-outline btn-sm" style={{ whiteSpace: 'nowrap' }}>
+                <button type="submit" className="btn btn-outline btn-sm" style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }}>
                   <Plus size={14} />
                   <span>Add</span>
                 </button>

@@ -21,7 +21,7 @@ const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://szcsiadugzhlfgoirk
 const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6Y3NpYWR1Z3pobGZnb2lya2Z3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1ODg0NDMsImV4cCI6MjEwOTE2NDQ0M30.44sSbnyZt_7kBIawD8woT_2NKujtqbLo5gt1BMHjwVI';
 const supabase = createClient(supabaseUrl, supabaseKey);
 
-async function notifyBandPush(bandId, songTitle, fanName, totalEarned) {
+async function notifyBandPush(bandId, songTitle, fanName, totalEarned, tag) {
   if (!bandId) return;
   try {
     const webpushMod = await import('web-push');
@@ -42,6 +42,7 @@ async function notifyBandPush(bandId, songTitle, fanName, totalEarned) {
       title: `🎵 New Request: ${songTitle || 'Song Request'}`,
       body: `${fanName || 'A fan'} just paid +$${Number(totalEarned || 0).toFixed(2)}!`,
       url: '/dashboard',
+      tag: tag || `req-${Date.now()}`,
     });
 
     await Promise.all(
@@ -157,6 +158,7 @@ export const handler = async (event) => {
       const pi = stripeEvent.data.object;
       const meta = pi.metadata || {};
       const requestId = meta.requestId;
+      const isRecentPayment = pi.created ? (Date.now() / 1000 - Number(pi.created)) < 300 : true;
 
       if (requestId) {
         await supabase
@@ -167,12 +169,6 @@ export const handler = async (event) => {
             stripe_payment_id: pi.id,
           })
           .eq('id', requestId);
-        await notifyBandPush(
-          meta.bandId,
-          meta.isDirectTip === 'true' ? '💖 Direct Tip to the Band' : (meta.songTitle || 'Song Request'),
-          meta.fanName,
-          Number(meta.songPrice || 0) + Number(meta.tipAmount || 0)
-        );
       } else if (meta.bandId) {
         // Double-safety: If client didn't insert yet or browser closed, insert now
         const { data: existing } = await supabase
@@ -222,24 +218,22 @@ export const handler = async (event) => {
             }
           } else {
             console.log(`[Stripe Webhook] Inserted queue request for PI: ${pi.id}`);
-            await notifyBandPush(
-              meta.bandId,
-              isTip ? '💖 Direct Tip to the Band' : (meta.songTitle || 'Song Request'),
-              meta.fanName,
-              resolvedSongPrice + resolvedTipAmount
-            );
+            // Only notify if this is a real-time payment (< 5 mins old), never on late Stripe retries
+            if (isRecentPayment) {
+              await notifyBandPush(
+                meta.bandId,
+                isTip ? '💖 Direct Tip to the Band' : (meta.songTitle || 'Song Request'),
+                meta.fanName,
+                resolvedSongPrice + resolvedTipAmount,
+                `req-${pi.id}`
+              );
+            }
           }
         } else {
           await supabase
             .from('requests')
             .update({ payment_status: 'paid' })
             .eq('id', existing.id);
-          await notifyBandPush(
-            meta.bandId,
-            meta.isDirectTip === 'true' ? '💖 Direct Tip to the Band' : (meta.songTitle || 'Song Request'),
-            meta.fanName,
-            Number(meta.songPrice || 0) + Number(meta.tipAmount || 0)
-          );
         }
       }
     }

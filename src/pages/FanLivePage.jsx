@@ -726,24 +726,24 @@ export default function FanLivePage() {
           marginBottom: '1.25rem',
           padding: '1.25rem',
           background: isDeclined
-            ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(18, 20, 30, 0.98))'
+            ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(18, 20, 30, 0.98))'
             : 'linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(18, 20, 30, 0.98))',
-          borderColor: isDeclined ? '#ef4444' : '#10b981',
+          borderColor: isDeclined ? 'rgba(245, 158, 11, 0.55)' : '#10b981',
           borderWidth: '1.5px',
-          boxShadow: isDeclined ? '0 0 25px rgba(239, 68, 68, 0.25)' : '0 0 25px rgba(16, 185, 129, 0.3)'
+          boxShadow: isDeclined ? '0 0 22px rgba(245, 158, 11, 0.18)' : '0 0 25px rgba(16, 185, 129, 0.3)'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
             <span style={{
-              fontSize: '0.82rem',
+              fontSize: '0.84rem',
               fontWeight: 800,
-              color: isDeclined ? '#f87171' : '#34d399',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
+              color: isDeclined ? '#fbbf24' : '#34d399',
+              textTransform: isDeclined ? 'none' : 'uppercase',
+              letterSpacing: isDeclined ? '0.01em' : '0.05em',
               display: 'flex',
               alignItems: 'center',
               gap: '0.4rem'
             }}>
-              {isDeclined ? '✕ REQUEST DECLINED & REFUNDED' : '✓ THE BAND HAS GOT YOUR REQUEST!'}
+              {isDeclined ? "Can't fit this one in tonight" : '✓ THE BAND HAS GOT YOUR REQUEST!'}
             </span>
             <button
               onClick={() => updateActiveRequestTrack(null)}
@@ -770,15 +770,15 @@ export default function FanLivePage() {
             gap: '0.5rem',
             marginTop: '0.65rem',
             padding: '0.55rem 0.85rem',
-            background: 'rgba(0, 0, 0, 0.45)',
+            background: isDeclined ? 'rgba(245, 158, 11, 0.1)' : 'rgba(0, 0, 0, 0.45)',
             borderRadius: '8px',
-            border: '1px solid rgba(255, 255, 255, 0.08)'
+            border: isDeclined ? '1px solid rgba(245, 158, 11, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               {!isDeclined && <span className="live-pulse" />}
-              <span style={{ fontSize: '0.88rem', color: isDeclined ? '#fca5a5' : '#fff', fontWeight: 700, lineHeight: 1.45 }}>
+              <span style={{ fontSize: '0.88rem', color: isDeclined ? '#fde68a' : '#fff', fontWeight: 700, lineHeight: 1.45 }}>
                 {isDeclined
-                  ? `Sorry, "${band?.band_name || 'the band'}" was not able to play this one. Please choose another from the list or suggest another song.`
+                  ? 'Your tip has been fully refunded.'
                   : activeRequestTrack.status === 'playing'
                     ? 'Status: 🎸 NOW PLAYING ON STAGE!'
                     : activeRequestTrack.status === 'up_next'
@@ -789,9 +789,9 @@ export default function FanLivePage() {
               </span>
             </div>
           </div>
-          <div style={{ fontSize: '0.78rem', color: isDeclined ? '#cbd5e1' : '#94a3b8', marginTop: '0.5rem', lineHeight: 1.45 }}>
+          <div style={{ fontSize: '0.8rem', color: isDeclined ? '#e2e8f0' : '#94a3b8', marginTop: '0.55rem', lineHeight: 1.45 }}>
             {isDeclined
-              ? "Don't worry! You are refunded automatically when the band doesn't play your song!"
+              ? "Pick another song from the setlist or suggest something else. We'd love to play for you!"
               : '💡 Your request stays visible here even if you refresh this page. Status updates live as the band plays!'}
           </div>
         </div>
