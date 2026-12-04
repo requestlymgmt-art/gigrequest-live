@@ -123,10 +123,26 @@ export default function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBandFilter, setSelectedBandFilter] = useState('all');
 
-  // Authenticate Admin
-  const handleLogin = (e) => {
+  // Authenticate Admin (checks live cloud app_settings first so all devices stay synced)
+  const handleLogin = async (e) => {
     e?.preventDefault();
-    if (passcodeInput.trim() === activePasscode) {
+    let expectedPasscode = activePasscode;
+    try {
+      const { data: settingData } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'admin_passcode')
+        .maybeSingle();
+      if (settingData?.value) {
+        expectedPasscode = settingData.value;
+        setActivePasscode(settingData.value);
+        try {
+          localStorage.setItem('requestly_admin_passcode', settingData.value);
+        } catch {}
+      }
+    } catch {}
+
+    if (passcodeInput.trim() === expectedPasscode) {
       try {
         sessionStorage.setItem('requestly_admin_auth', 'true');
       } catch {}
