@@ -331,7 +331,12 @@ export default function ProfileSettings() {
     e.preventDefault();
     setSaving(true);
     try {
-      await updateProfile(formData);
+      const payload = {
+        ...formData,
+        default_min_tip: Math.max(0.5, parseFloat(formData.default_min_tip) || 5),
+        custom_request_price: Math.max(0.5, parseFloat(formData.custom_request_price) || 10),
+      };
+      await updateProfile(payload);
       toast.success('Band profile & Stripe settings saved!');
     } catch (err) {
       console.error('Settings update error:', err);
@@ -619,10 +624,10 @@ export default function ProfileSettings() {
               <label className="label">Default Minimum Tip ($)</label>
               <input
                 type="number"
-                step="1"
-                min="1"
+                step="any"
+                min="0.50"
                 value={formData.default_min_tip}
-                onChange={(e) => setFormData({ ...formData, default_min_tip: parseFloat(e.target.value) || 5 })}
+                onChange={(e) => setFormData({ ...formData, default_min_tip: e.target.value })}
                 className="input-field"
               />
             </div>
@@ -631,10 +636,10 @@ export default function ProfileSettings() {
               <label className="label">Custom Song Request Price ($)</label>
               <input
                 type="number"
-                step="1"
-                min="1"
+                step="any"
+                min="0.50"
                 value={formData.custom_request_price}
-                onChange={(e) => setFormData({ ...formData, custom_request_price: parseFloat(e.target.value) || 15 })}
+                onChange={(e) => setFormData({ ...formData, custom_request_price: e.target.value })}
                 className="input-field"
               />
             </div>
