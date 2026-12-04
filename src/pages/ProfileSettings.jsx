@@ -331,10 +331,12 @@ export default function ProfileSettings() {
     e.preventDefault();
     setSaving(true);
     try {
+      const parsedMinTip = parseFloat(formData.default_min_tip);
+      const parsedCustomPrice = parseFloat(formData.custom_request_price);
       const payload = {
         ...formData,
-        default_min_tip: Math.max(0.5, parseFloat(formData.default_min_tip) || 5),
-        custom_request_price: Math.max(0.5, parseFloat(formData.custom_request_price) || 10),
+        default_min_tip: Number.isFinite(parsedMinTip) ? Math.max(0, parsedMinTip) : 5,
+        custom_request_price: Number.isFinite(parsedCustomPrice) ? Math.max(0, parsedCustomPrice) : 10,
       };
       await updateProfile(payload);
       toast.success('Band profile & Stripe settings saved!');
@@ -625,7 +627,7 @@ export default function ProfileSettings() {
               <input
                 type="number"
                 step="any"
-                min="0.50"
+                min="0"
                 value={formData.default_min_tip}
                 onChange={(e) => setFormData({ ...formData, default_min_tip: e.target.value })}
                 className="input-field"
@@ -637,7 +639,7 @@ export default function ProfileSettings() {
               <input
                 type="number"
                 step="any"
-                min="0.50"
+                min="0"
                 value={formData.custom_request_price}
                 onChange={(e) => setFormData({ ...formData, custom_request_price: e.target.value })}
                 className="input-field"

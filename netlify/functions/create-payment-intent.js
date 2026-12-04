@@ -114,7 +114,7 @@ export const handler = async (event) => {
       // Band receives 100% of their song price and tip via transfer_data.amount!
       // Requestly platform receives the full platform fee, and Stripe fees are covered transparently by the fan.
       // If the band is not yet connected/enabled (charges_enabled & payouts_enabled), hold in platform account until onboarding completes.
-      if (bandStripeAccountId && bandStripeAccountId.startsWith('acct_') && !bandStripeAccountId.startsWith('acct_test_')) {
+      if (artistNetInCents > 0 && bandStripeAccountId && bandStripeAccountId.startsWith('acct_') && !bandStripeAccountId.startsWith('acct_test_')) {
         try {
           const destAcct = await stripe.accounts.retrieve(bandStripeAccountId);
           if (destAcct && destAcct.charges_enabled && destAcct.payouts_enabled) {
@@ -129,6 +129,8 @@ export const handler = async (event) => {
         } catch (acctErr) {
           console.warn(`Could not retrieve band account ${bandStripeAccountId}, holding funds on platform:`, acctErr.message);
         }
+      } else if (artistNetInCents === 0) {
+        paymentIntentParams.metadata.payoutStatus = 'split';
       }
 
       let paymentIntent;

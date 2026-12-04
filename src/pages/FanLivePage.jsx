@@ -445,10 +445,10 @@ export default function FanLivePage() {
     setShowDirectTipModal(true);
   };
 
-  // Fee calculation
+  // Fee calculation (respects $0 song prices while still charging the Requestly fee)
   const baseSongPrice = isCustomRequest
-    ? (Number(band?.custom_request_price) || 15.00)
-    : (Number(selectedSong?.price) || 5.00);
+    ? (band?.custom_request_price !== undefined && band?.custom_request_price !== null && band?.custom_request_price !== '' ? Number(band.custom_request_price) : 15.00)
+    : (selectedSong?.price !== undefined && selectedSong?.price !== null && selectedSong?.price !== '' ? Number(selectedSong.price) : 5.00);
 
   const effectiveTip = customTipInput ? (parseFloat(customTipInput) || 0) : tipBoost;
   const breakdown = calculateFeeBreakdown(baseSongPrice, effectiveTip);

@@ -18,15 +18,11 @@ export function calculateFeeBreakdown(baseAmount, tipAmount = 0) {
   const totalRequest = artistNet;
 
   // Requestly Platform Fee:
-  // $2 for $0-$20 Request, or 10% of $20+
+  // $2 flat for $0-$20 requests (including $0 songs), or 10% above $20.
   // Evaluated on total request amount so adding tips or custom requests properly triggers 10% when > $20.
-  let requestlyFee = 0;
-  if (totalRequest > 0) {
-    if (totalRequest <= 20) {
-      requestlyFee = 2.00;
-    } else {
-      requestlyFee = Math.round((totalRequest * 0.10) * 100) / 100;
-    }
+  let requestlyFee = 2.00;
+  if (totalRequest > 20) {
+    requestlyFee = Math.round((totalRequest * 0.10) * 100) / 100;
   }
 
   const subtotalWithPlatform = totalRequest + requestlyFee;
