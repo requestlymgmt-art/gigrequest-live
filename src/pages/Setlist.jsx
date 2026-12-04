@@ -247,17 +247,16 @@ export default function Setlist() {
     }
   };
 
-  // Bulk paste text, ordered row builder & AI generator
+  // Bulk paste text, ordered row builder & AI Setlist Organizer
   const [bulkText, setBulkText] = useState('');
   const [parsingBulk, setParsingBulk] = useState(false);
   const [rowTitle, setRowTitle] = useState('');
   const [rowArtist, setRowArtist] = useState('');
   const [rowGenre, setRowGenre] = useState('');
   const [rowPrice, setRowPrice] = useState('5.00');
-  const [aiPrompt, setAiPrompt] = useState('Classic Rock & Crowd Favorites');
-  const [aiCount, setAiCount] = useState(10);
+  const [rawSetlistInput, setRawSetlistInput] = useState('');
   const [aiDefaultPrice, setAiDefaultPrice] = useState('5.00');
-  const [generatingAi, setGeneratingAi] = useState(false);
+  const [organizingAi, setOrganizingAi] = useState(false);
 
   const handleAddBulkRow = (e) => {
     e?.preventDefault();
@@ -273,38 +272,115 @@ export default function Setlist() {
     setRowGenre('');
   };
 
-  const handleGenerateAiSetlist = async () => {
-    const query = aiPrompt.trim() || 'Classic Rock';
-    const limit = Math.min(25, Math.max(5, Number(aiCount) || 10));
+  // AI Setlist Organizer: converts a band's messy pasted setlist into clean "Title, Artist, Genre, Price" CSV
+  const handleOrganizeSetlistToCsv = async () => {
+    const sourceText = rawSetlistInput.trim();
+    if (!sourceText) {
+      toast.error('Paste your raw setlist first (e.g. from Notes, PDF, or text)');
+      return;
+    }
+
+    const rawLines = sourceText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !/^(title|song|setlist|set\s*\d+)/i.test(l));
+
+    if (rawLines.length === 0) {
+      toast.error('No song lines found to organize');
+      return;
+    }
+
     const defaultPrice = Math.max(1, parseFloat(aiDefaultPrice) || 5).toFixed(2);
-    setGeneratingAi(true);
+    setOrganizingAi(true);
+    toast.loading(`Organizing ${rawLines.length} songs into CSV...`, { id: 'ai-organize' });
+
     try {
-      const endpoint = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=${limit * 2}`;
-      const res = await fetch(endpoint);
-      if (!res.ok) throw new Error('Search failed');
-      const data = await res.json();
-      const seen = new Set();
-      const lines = [];
-      for (const item of data.results || []) {
-        const title = (item.trackName || '').replace(/,/g, '').trim();
-        const artist = (item.artistName || '').replace(/,/g, '').trim();
-        const genre = (item.primaryGenreName || 'Pop').replace(/,/g, '').trim();
-        const key = `${title.toLowerCase()}__${artist.toLowerCase()}`;
-        if (!title || !artist || seen.has(key)) continue;
-        seen.add(key);
-        lines.push(`${title}, ${artist}, ${genre}, ${defaultPrice}`);
-        if (lines.length >= limit) break;
-      }
-      if (lines.length === 0) {
-        toast.error('No songs found for that prompt. Try a genre like "Country" or "90s Rock".');
-        return;
-      }
-      setBulkText((prev) => (prev.trim() ? `${prev.trim()}\n${lines.join('\n')}` : lines.join('\n')));
-      toast.success(`Generated ${lines.length} songs in Title, Artist, Genre, Price format!`);
+      const organizedLines = await Promise.all(
+        rawLines.map(async (rawLine) => {
+          // 1. Strip leading bullets / numbering ("1. ", "1) ", "- ", "• ", "* ")
+          let line = rawLine.replace(/^\s*(?:\d+[\.\)\-:]\s*|[•\*\-\u2022]+\s*)/, '').trim();
+
+          // 2. Extract trailing price if present (e.g. "$10", "$10.00", "10.00")
+          let linePrice = defaultPrice;
+          const priceMatch = line.match(/(?:[\s,\-–—]+\$?(\d+(?:\.\d{1,2})?)|\$(\d+(?:\.\d{1,2})?))\s*$/);
+          if (priceMatch) {
+            const parsedP = parseFloat(priceMatch[1] || priceMatch[2]);
+            if (!isNaN(parsedP) && parsedP >= 1 && parsedP <= 500) {
+              linePrice = parsedP.toFixed(2);
+              line = line.slice(0, priceMatch.index).trim();
+            }
+          }
+
+          // 3. Parse Title & Artist from common messy formats
+          let parsedTitle = line;
+          let parsedArtist = '';
+          let parsedGenre = '';
+
+          if (line.includes('\t')) {
+            const parts = line.split('\t').map((p) => p.trim()).filter(Boolean);
+            parsedTitle = parts[0] || '';
+            parsedArtist = parts[1] || '';
+            parsedGenre = parts[2] || '';
+          } else if (line.includes(',')) {
+            const parts = line.split(',').map((p) => p.trim()).filter(Boolean);
+            parsedTitle = parts[0] || '';
+            parsedArtist = parts[1] || '';
+            parsedGenre = parts[2] || '';
+          } else if (/\s+[–—-]\s+/.test(line)) {
+            const parts = line.split(/\s+[–—-]\s+/);
+            parsedTitle = (parts[0] || '').trim();
+            parsedArtist = parts.slice(1).join(' ').trim();
+          } else if (/\s+by\s+/i.test(line)) {
+            const parts = line.split(/\s+by\s+/i);
+            parsedTitle = (parts[0] || '').trim();
+            parsedArtist = parts.slice(1).join(' ').trim();
+          } else {
+            const parenMatch = line.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+            if (parenMatch) {
+              parsedTitle = parenMatch[1].trim();
+              parsedArtist = parenMatch[2].trim();
+            }
+          }
+
+          parsedTitle = parsedTitle.replace(/,/g, '').trim();
+          parsedArtist = parsedArtist.replace(/,/g, '').trim();
+          parsedGenre = parsedGenre.replace(/,/g, '').trim();
+
+          // 4. Resolve missing artist & genre from catalog without inventing unrelated songs
+          if (parsedTitle.length >= 2 && (!parsedArtist || !parsedGenre)) {
+            try {
+              if (parsedArtist) {
+                const meta = await getSongMetadata(parsedTitle, parsedArtist);
+                if (meta?.genre && !parsedGenre) parsedGenre = meta.genre;
+              } else {
+                const matches = await searchSongSuggestions(parsedTitle, 1);
+                if (matches && matches[0]) {
+                  if (!parsedArtist) parsedArtist = matches[0].artist || '';
+                  if (!parsedGenre) parsedGenre = matches[0].genre || '';
+                }
+              }
+            } catch {
+              // keep parsed values on lookup failure
+            }
+          }
+
+          const finalArtist = (parsedArtist || 'Original').replace(/,/g, '').trim();
+          const finalGenre = (parsedGenre || 'Live Music').replace(/,/g, '').trim();
+          return `${parsedTitle}, ${finalArtist}, ${finalGenre}, ${linePrice}`;
+        })
+      );
+
+      setBulkText(organizedLines.join('\n'));
+      setRawSetlistInput('');
+      toast.success(`Organized ${organizedLines.length} songs into CSV below! Review and tap Import Setlist.`, {
+        id: 'ai-organize',
+        duration: 5000,
+      });
     } catch (err) {
-      toast.error('Could not generate setlist right now. Try again.');
+      console.error('AI organize error:', err);
+      toast.error('Could not organize setlist right now. Try again.', { id: 'ai-organize' });
     } finally {
-      setGeneratingAi(false);
+      setOrganizingAi(false);
     }
   };
 
@@ -954,7 +1030,7 @@ export default function Setlist() {
                 </div>
 
                 {/* Price Display & Quick Edit */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', maxWidth: '100%' }}>
                   {isEditing ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                       <input
@@ -997,21 +1073,21 @@ export default function Setlist() {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '0.35rem',
+                        gap: '0.3rem',
                         background: 'rgba(16, 185, 129, 0.12)',
                         border: '1px solid rgba(16, 185, 129, 0.3)',
-                        padding: '0.4rem 0.85rem',
+                        padding: '0.36rem 0.65rem',
                         borderRadius: 'var(--radius-md)',
                         cursor: 'pointer',
                         color: '#34d399',
                         fontWeight: 700,
-                        fontSize: '0.95rem'
+                        fontSize: '0.88rem'
                       }}
                       title="Click to edit price"
                     >
-                      <DollarSign size={15} />
+                      <DollarSign size={14} />
                       <span>{Number(song.price).toFixed(2)}</span>
-                      <Edit3 size={12} color="var(--text-dim)" style={{ marginLeft: '4px' }} />
+                      <Edit3 size={12} color="var(--text-dim)" style={{ marginLeft: '2px' }} />
                     </div>
                   )}
 
@@ -1020,7 +1096,7 @@ export default function Setlist() {
                     onClick={() => handleToggleActive(song)}
                     className="btn btn-outline btn-sm"
                     style={{
-                      padding: '0.4rem 0.65rem',
+                      padding: '0.36rem 0.6rem',
                       color: song.is_active ? '#10b981' : 'var(--text-dim)',
                     }}
                     title={song.is_active ? 'Pause requests for this song' : 'Enable requests'}
@@ -1032,7 +1108,7 @@ export default function Setlist() {
                   <button
                     onClick={() => handleOpenEditSong(song)}
                     className="btn btn-outline btn-sm"
-                    style={{ padding: '0.4rem 0.65rem', color: '#60a5fa' }}
+                    style={{ padding: '0.36rem 0.6rem', color: '#60a5fa' }}
                     title="Edit song title, artist, genre, or price"
                   >
                     <Edit3 size={14} />
@@ -1043,7 +1119,7 @@ export default function Setlist() {
                   <button
                     onClick={() => handleDeleteSong(song.id, song.title)}
                     className="btn btn-outline btn-sm"
-                    style={{ padding: '0.4rem 0.65rem', color: '#f87171' }}
+                    style={{ padding: '0.36rem 0.55rem', color: '#f87171' }}
                     title="Remove from setlist"
                   >
                     <Trash2 size={14} />
@@ -1506,7 +1582,7 @@ export default function Setlist() {
               </button>
             </div>
 
-            {/* AI Setlist Generator */}
+            {/* AI Setlist Organizer (Converts messy raw setlists to CSV) */}
             <div style={{
               background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(139, 92, 246, 0.1))',
               border: '1px solid rgba(59, 130, 246, 0.35)',
@@ -1516,45 +1592,24 @@ export default function Setlist() {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.3rem' }}>
                 <Sparkles size={15} color="#60a5fa" />
-                <strong style={{ fontSize: '0.88rem', color: '#fff' }}>No CSV? AI Generate Setlist</strong>
+                <strong style={{ fontSize: '0.88rem', color: '#fff' }}>AI Setlist Organizer (Messy List → CSV)</strong>
               </div>
-              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: 1.4 }}>
-                Type a genre or vibe below, choose song count &amp; default price, and tap <strong style={{ color: '#93c5fd' }}>AI Generate</strong>. It automatically fills the list below so you can review or edit before importing.
+              <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.7rem', lineHeight: 1.4 }}>
+                Paste your band&apos;s raw setlist from Notes, PDF, or text in any format. Tap <strong style={{ color: '#93c5fd' }}>AI Organize to CSV</strong> to auto-fill artists &amp; genres and drop it into the CSV box below.
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                <div>
-                  <label style={{ fontSize: '0.72rem', color: 'var(--text-dim)', display: 'block', marginBottom: '0.25rem' }}>
-                    Genre or Vibe *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 90s Country, Classic Rock, Acoustic Pop, Soul"
-                    value={aiPrompt}
-                    onChange={(e) => setAiPrompt(e.target.value)}
-                    className="input-field"
-                    style={{ width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.85rem' }}
-                  />
-                </div>
+                <textarea
+                  rows={4}
+                  placeholder={"Paste your raw setlist here, e.g.:\n1. Tennessee Whiskey - Chris Stapleton\nValerie by Amy Winehouse $10\nSuperstition"}
+                  value={rawSetlistInput}
+                  onChange={(e) => setRawSetlistInput(e.target.value)}
+                  className="input-field"
+                  style={{ width: '100%', padding: '0.5rem 0.7rem', fontSize: '0.82rem', resize: 'vertical' }}
+                />
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'flex-end' }}>
-                  <div style={{ flex: '1 1 95px' }}>
-                    <label style={{ fontSize: '0.72rem', color: 'var(--text-dim)', display: 'block', marginBottom: '0.25rem' }}>
-                      Songs
-                    </label>
-                    <select
-                      value={aiCount}
-                      onChange={(e) => setAiCount(Number(e.target.value))}
-                      className="input-field"
-                      style={{ width: '100%', padding: '0.5rem 0.55rem', fontSize: '0.85rem' }}
-                    >
-                      <option value={10}>10 songs</option>
-                      <option value={15}>15 songs</option>
-                      <option value={20}>20 songs</option>
-                    </select>
-                  </div>
-
-                  <div style={{ flex: '1 1 85px' }}>
+                  <div style={{ flex: '0 1 120px' }}>
                     <label style={{ fontSize: '0.72rem', color: 'var(--text-dim)', display: 'block', marginBottom: '0.25rem' }}>
                       Default Price ($)
                     </label>
@@ -1572,13 +1627,13 @@ export default function Setlist() {
 
                   <button
                     type="button"
-                    onClick={handleGenerateAiSetlist}
-                    disabled={generatingAi}
+                    onClick={handleOrganizeSetlistToCsv}
+                    disabled={organizingAi}
                     className="btn btn-primary btn-sm"
-                    style={{ flex: '1 1 130px', justifyContent: 'center', padding: '0.55rem 0.85rem', whiteSpace: 'nowrap' }}
+                    style={{ flex: '1 1 160px', justifyContent: 'center', padding: '0.55rem 0.85rem', whiteSpace: 'nowrap' }}
                   >
                     <Sparkles size={14} />
-                    <span>{generatingAi ? 'Generating...' : 'AI Generate'}</span>
+                    <span>{organizingAi ? 'Organizing...' : 'AI Organize to CSV'}</span>
                   </button>
                 </div>
               </div>
