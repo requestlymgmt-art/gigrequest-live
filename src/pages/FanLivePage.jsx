@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link, useSearchParams } from 'react-router-dom';
+import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Music,
   Search,
@@ -16,7 +16,8 @@ import {
   ShieldCheck,
   AlertCircle,
   Zap,
-  Lock
+  Lock,
+  ArrowLeft
 } from 'lucide-react';
 import { supabase, DEMO_BAND_ID, DEMO_BAND_SLUG } from '../lib/supabase';
 import { calculateFeeBreakdown, processStripePayment, getAvailableWallets, createStripeCheckoutRedirect } from '../lib/stripe';
@@ -33,6 +34,8 @@ export default function FanLivePage() {
   const { slug } = useParams();
   const effectiveSlug = slug || DEMO_BAND_SLUG;
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const openedFromApp = searchParams.get('from') === 'app';
 
   const [band, setBand] = useState(null);
   const [songs, setSongs] = useState([]);
@@ -573,7 +576,26 @@ export default function FanLivePage() {
   }
 
   return (
-    <div style={{ maxWidth: '640px', margin: '0 auto', padding: '1rem 1rem 6rem' }}>
+    <div style={{ maxWidth: '640px', margin: '0 auto', padding: 'calc(env(safe-area-inset-top, 0px) + 1rem) 1rem 6rem' }}>
+      {openedFromApp && (
+        <div style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.history.length > 1) {
+                navigate(-1);
+              } else {
+                navigate('/dashboard');
+              }
+            }}
+            className="btn btn-outline btn-sm"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <ArrowLeft size={16} />
+            <span>Go Back</span>
+          </button>
+        </div>
+      )}
       {venueProfile && (
         <div style={{
           display: 'flex',

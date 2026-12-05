@@ -243,17 +243,15 @@ export default function Navbar() {
               </button>
 
               {/* View Public Fan Page */}
-              <a
-                href={`/live/${bandSlug}`}
-                target="_blank"
-                rel="noreferrer"
+              <Link
+                to={`/${bandSlug}?from=app`}
                 className="btn btn-outline btn-sm"
                 style={{ display: 'none' }}
                 id="view-public-fan-btn"
               >
                 <ExternalLink size={14} />
                 <span>Fan View</span>
-              </a>
+              </Link>
 
               {/* Sign Out (Desktop Only) */}
               <button
@@ -370,10 +368,9 @@ export default function Navbar() {
               </Link>
             );
           })}
-          <a
-            href={`/live/${bandSlug}`}
-            target="_blank"
-            rel="noreferrer"
+          <Link
+            to={`/${bandSlug}?from=app`}
+            onClick={() => setMobileMenuOpen(false)}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -386,7 +383,7 @@ export default function Navbar() {
           >
             <ExternalLink size={18} />
             Open Public Fan Page
-          </a>
+          </Link>
           <button
             onClick={() => {
               setMobileMenuOpen(false);
