@@ -11,7 +11,8 @@ import {
   Menu, 
   X,
   Play,
-  BarChart3
+  BarChart3,
+  ArrowLeft
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase, DEMO_BAND_ID } from '../../lib/supabase';
@@ -116,8 +117,28 @@ export default function Navbar() {
         justifyContent: 'space-between',
         height: '70px',
       }}>
-        {/* Logo */}
-        <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none', flexShrink: 0 }}>
+        {/* Back Button (for standalone PWA navigation) + Logo */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
+          {location.pathname !== '/' && location.pathname !== '/dashboard' && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate('/dashboard');
+                }
+              }}
+              aria-label="Go back"
+              className="btn btn-outline btn-sm"
+              style={{ padding: '0.35rem 0.55rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+            >
+              <ArrowLeft size={16} />
+              <span>Back</span>
+            </button>
+          )}
+
+          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', textDecoration: 'none', flexShrink: 0 }}>
           <div style={{
             width: '36px',
             height: '36px',
@@ -148,7 +169,8 @@ export default function Navbar() {
               LIVE STAGE TIPPING
             </span>
           </div>
-        </Link>
+          </Link>
+        </div>
 
         {/* Desktop Nav Links */}
         {(user || isDemoMode) && (

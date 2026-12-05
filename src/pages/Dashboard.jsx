@@ -173,24 +173,41 @@ export default function Dashboard() {
     }
   };
 
-  const fetchRequests = async () => {
+  const fetchRequests = async ({ silent = false } = {}) => {
     if (!effectiveBandId) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const { data, error } = await supabase
         .from('requests')
         .select('*')
         .eq('band_id', effectiveBandId)
-        .in('payment_status', ['authorized', 'paid'])
+        .in('payment_status', ['authorized', 'paid', 'refunded'])
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setRequests(data || []);
+      const rows = data || [];
+      const testRefundedIds = [];
+      const cleaned = rows.filter((r) => {
+        const isRefundedOrDeclined =
+          r.status === 'declined' ||
+          r.payment_status === 'refunded' ||
+          r.payment_status === 'cancelled';
+        const name = (r.fan_name || '').trim().toLowerCase();
+        if (isRefundedOrDeclined && (name === 'test' || name === 'seb')) {
+          testRefundedIds.push(r.id);
+          return false;
+        }
+        return true;
+      });
+      if (testRefundedIds.length > 0) {
+        supabase.from('requests').delete().in('id', testRefundedIds).then(() => {});
+      }
+      setRequests(cleaned);
     } catch (err) {
       console.error('Error fetching requests:', err);
-      toast.error('Could not load requests');
+      if (!silent) toast.error('Could not load requests');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -308,10 +325,10 @@ export default function Dashboard() {
       )
       .subscribe();
 
-    // Auto-sync when iOS PWA returns from background + 8s polling fallback for dropped WebSockets
+    // Auto-sync when iOS PWA returns from background + 8s silent polling fallback for dropped WebSockets
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
-        fetchRequests();
+        fetchRequests({ silent: true });
         fetchActiveEvent();
       }
     };
@@ -320,7 +337,7 @@ export default function Dashboard() {
     window.addEventListener('pageshow', handleVisibilityOrFocus);
     const pollInterval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        fetchRequests();
+        fetchRequests({ silent: true });
       }
     }, 8000);
 
@@ -615,7 +632,7 @@ export default function Dashboard() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
           <button
             onClick={() => {
-              fetchRequests();
+              fetchRequests({ silent: true });
               fetchActiveEvent();
               toast.success('Queue refreshed');
             }}

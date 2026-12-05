@@ -313,9 +313,16 @@ export default function AdminDashboard() {
       const realBands = (profilesRes.data || []).filter(
         (b) => b.id !== DEMO_BAND_ID && b.slug !== DEMO_BAND_SLUG
       );
-      const realRequests = (reqsRes.data || []).filter(
-        (r) => r.band_id !== DEMO_BAND_ID
-      );
+      const realRequests = (reqsRes.data || []).filter((r) => {
+        if (r.band_id === DEMO_BAND_ID) return false;
+        const isRefundedOrDeclined =
+          r.status === 'declined' ||
+          r.payment_status === 'refunded' ||
+          r.payment_status === 'cancelled';
+        const name = (r.fan_name || '').trim().toLowerCase();
+        if (isRefundedOrDeclined && (name === 'test' || name === 'seb')) return false;
+        return true;
+      });
       const realEvents = (evtsRes.data || []).filter(
         (e) => e.band_id !== DEMO_BAND_ID
       );
