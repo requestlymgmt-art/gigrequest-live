@@ -117,9 +117,12 @@ export default function Navbar() {
         justifyContent: 'space-between',
         height: '70px',
       }}>
-        {/* Back Button (for standalone PWA navigation) + Logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
-          {location.pathname !== '/' && location.pathname !== '/dashboard' && (
+        {/* Back Button (only when signed in on subpages, compact icon so Navbar stays clean) + Logo */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+          {(user || isDemoMode) &&
+            location.pathname !== '/' &&
+            location.pathname !== '/dashboard' &&
+            !['/login', '/register', '/reset-password'].includes(location.pathname) && (
             <button
               type="button"
               onClick={() => {
@@ -130,11 +133,11 @@ export default function Navbar() {
                 }
               }}
               aria-label="Go back"
+              title="Go back"
               className="btn btn-outline btn-sm"
-              style={{ padding: '0.35rem 0.55rem', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+              style={{ padding: '0.38rem 0.48rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
             >
               <ArrowLeft size={16} />
-              <span>Back</span>
             </button>
           )}
 

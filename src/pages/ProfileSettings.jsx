@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import { 
   Settings, 
   CreditCard, 
@@ -352,14 +352,16 @@ export default function ProfileSettings() {
     <div className="container" style={{ padding: '2rem 1.25rem 5rem', maxWidth: '800px' }}>
       <div style={{
         display: 'flex',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
-        alignItems: 'center',
+        alignItems: 'flex-start',
+        gap: '1rem',
         marginBottom: '2rem',
         paddingBottom: '1.5rem',
         borderBottom: '1px solid var(--border-subtle)'
       }}>
-        <div>
-          <h1 style={{ fontSize: '2rem', marginBottom: '0.25rem' }}>Band Profile & Stripe</h1>
+        <div style={{ flex: '1 1 240px' }}>
+          <h1 style={{ fontSize: '2rem', marginBottom: '0.25rem', lineHeight: 1.15 }}>Band Profile &amp; Stripe</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
             Configure your public profile, setlist options, and payout details.
           </p>
@@ -371,22 +373,21 @@ export default function ProfileSettings() {
             form="band-settings-form"
             disabled={saving}
             className="btn btn-primary btn-sm"
-            style={{ fontWeight: 700, padding: '0.55rem 1rem' }}
+            style={{ fontWeight: 700, padding: '0.55rem 1rem', whiteSpace: 'nowrap' }}
           >
             <Save size={15} />
             <span>{saving ? 'Saving...' : 'Save Settings'}</span>
           </button>
 
           {formData.slug && (
-            <a
-              href={`/${formData.slug}`}
-              target="_blank"
-              rel="noreferrer"
+            <Link
+              to={`/${formData.slug}?from=app`}
               className="btn btn-outline btn-sm"
+              style={{ whiteSpace: 'nowrap' }}
             >
               <ExternalLink size={14} />
               <span>View Public Page</span>
-            </a>
+            </Link>
           )}
         </div>
       </div>
