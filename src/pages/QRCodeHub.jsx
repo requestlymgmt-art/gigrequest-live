@@ -23,7 +23,7 @@ export default function QRCodeHub() {
   const [headline, setHeadline] = useState('Scan to Request a Song & Tip the Band!');
   const qrRef = useRef(null);
 
-  const fanUrl = `${window.location.origin}/live/${slug}`;
+  const fanUrl = `${window.location.origin}/${slug}`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(fanUrl);
@@ -202,7 +202,7 @@ export default function QRCodeHub() {
               id="gig-qr-canvas"
               value={fanUrl}
               size={220}
-              level="H"
+              level="L"
               marginSize={2}
             />
           </div>

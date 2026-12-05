@@ -379,7 +379,7 @@ export default function ProfileSettings() {
 
           {formData.slug && (
             <a
-              href={`/live/${formData.slug}`}
+              href={`/${formData.slug}`}
               target="_blank"
               rel="noreferrer"
               className="btn btn-outline btn-sm"
@@ -415,7 +415,7 @@ export default function ProfileSettings() {
               <label className="label">Custom URL Slug *</label>
               <div style={{ display: 'flex', alignItems: 'center' }}>
                 <span style={{ padding: '0.75rem 0.65rem', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-subtle)', borderRight: 'none', borderRadius: 'var(--radius-md) 0 0 var(--radius-md)', fontSize: '0.85rem', color: 'var(--text-dim)' }}>
-                  /live/
+                  /
                 </span>
                 <input
                   type="text"
@@ -430,10 +430,10 @@ export default function ProfileSettings() {
           </div>
 
           <div style={{ marginBottom: '1rem' }}>
-            <label className="label">Genre</label>
+            <label className="label">Instagram Handle</label>
             <input
               type="text"
-              placeholder="e.g. Funk / Soul / Indie Rock"
+              placeholder="e.g. @thefirstclassband"
               value={formData.genre}
               onChange={(e) => setFormData({ ...formData, genre: e.target.value })}
               className="input-field"

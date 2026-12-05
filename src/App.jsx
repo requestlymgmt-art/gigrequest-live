@@ -17,12 +17,31 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import ResetPassword from './pages/ResetPassword';
 
+const RESERVED_ROUTES = new Set([
+  '',
+  'dashboard',
+  'analytics',
+  'admin',
+  'setlist',
+  'qr-code',
+  'stage-mode',
+  'settings',
+  'profile',
+  'login',
+  'register',
+  'reset-password',
+]);
+
 export default function App() {
   const location = useLocation();
 
   // Certain pages like StageMode and the public fan page don't need the default musician navbar/footer
+  const firstSegment = location.pathname.replace(/^\/+/, '').split('/')[0];
   const isStageMode = location.pathname.startsWith('/stage-mode');
-  const isPublicFanPage = location.pathname.startsWith('/live/') || location.pathname.startsWith('/band/');
+  const isPublicFanPage =
+    location.pathname.startsWith('/live/') ||
+    location.pathname.startsWith('/band/') ||
+    (firstSegment !== '' && !RESERVED_ROUTES.has(firstSegment));
 
   return (
     <>
@@ -65,6 +84,9 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+
+          {/* Short Public Fan URL (e.g. requestly.live/bandname) */}
+          <Route path="/:slug" element={<FanLivePage />} />
 
           {/* Fallback */}
           <Route path="*" element={<Landing />} />
