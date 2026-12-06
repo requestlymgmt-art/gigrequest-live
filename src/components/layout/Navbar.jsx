@@ -247,7 +247,8 @@ export default function Navbar() {
 
               {/* View Public Fan Page */}
               <Link
-                to={`/${bandSlug}?from=app`}
+                to={`/${bandSlug}`}
+                state={{ fromApp: true }}
                 className="btn btn-outline btn-sm"
                 style={{ display: 'none' }}
                 id="view-public-fan-btn"
@@ -372,7 +373,8 @@ export default function Navbar() {
             );
           })}
           <Link
-            to={`/${bandSlug}?from=app`}
+            to={`/${bandSlug}`}
+            state={{ fromApp: true }}
             onClick={() => setMobileMenuOpen(false)}
             style={{
               display: 'flex',

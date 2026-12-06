@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { useParams, Link, useSearchParams, useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import {
   Music,
   Search,
@@ -35,7 +36,9 @@ export default function FanLivePage() {
   const effectiveSlug = slug || DEMO_BAND_SLUG;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const openedFromApp = searchParams.get('from') === 'app';
+  const location = useLocation();
+  const { user, isDemoMode } = useAuth();
+  const openedFromApp = Boolean((user || isDemoMode) && (location.state?.fromApp || searchParams.get('from') === 'app'));
 
   const [band, setBand] = useState(null);
   const [songs, setSongs] = useState([]);

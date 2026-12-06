@@ -381,7 +381,8 @@ export default function ProfileSettings() {
 
           {formData.slug && (
             <Link
-              to={`/${formData.slug}?from=app`}
+              to={`/${formData.slug}`}
+              state={{ fromApp: true }}
               className="btn btn-outline btn-sm"
               style={{ whiteSpace: 'nowrap' }}
             >
