@@ -196,15 +196,21 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band singers are viewable by everyone') THEN
     CREATE POLICY "Band singers are viewable by everyone" ON public.band_singers FOR SELECT USING (true);
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band owners can insert their own singers') THEN
-    CREATE POLICY "Band owners can insert their own singers" ON public.band_singers FOR INSERT WITH CHECK (auth.uid() = band_id);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band owners can update their own singers') THEN
-    CREATE POLICY "Band owners can update their own singers" ON public.band_singers FOR UPDATE USING (auth.uid() = band_id);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band owners can delete their own singers') THEN
-    CREATE POLICY "Band owners can delete their own singers" ON public.band_singers FOR DELETE USING (auth.uid() = band_id);
-  END IF;
+  DROP POLICY IF EXISTS "Band owners can insert their own singers" ON public.band_singers;
+  CREATE POLICY "Band owners can insert their own singers" ON public.band_singers
+    FOR INSERT WITH CHECK (
+      EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = band_id AND (p.user_id = auth.uid() OR p.id = auth.uid()))
+    );
+  DROP POLICY IF EXISTS "Band owners can update their own singers" ON public.band_singers;
+  CREATE POLICY "Band owners can update their own singers" ON public.band_singers
+    FOR UPDATE USING (
+      EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = band_id AND (p.user_id = auth.uid() OR p.id = auth.uid()))
+    );
+  DROP POLICY IF EXISTS "Band owners can delete their own singers" ON public.band_singers;
+  CREATE POLICY "Band owners can delete their own singers" ON public.band_singers
+    FOR DELETE USING (
+      EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = band_id AND (p.user_id = auth.uid() OR p.id = auth.uid()))
+    );
 END $$;
 
 DO $$ BEGIN

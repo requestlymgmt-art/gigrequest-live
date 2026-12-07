@@ -1,5 +1,6 @@
 // src/components/setlist/SingerSwitcherCard.jsx
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Mic2,
   Plus,
@@ -391,10 +392,10 @@ export default function SingerSwitcherCard({
         </div>
       )}
 
-      {/* Add / Copy Singer Modal */}
-      {showAddSingerModal && (
-        <div className="modal-overlay" style={{ zIndex: 1200 }}>
-          <div className="modal-content" style={{ maxWidth: '430px' }}>
+      {/* Add / Copy Singer Modal (rendered in portal so backdrop-filter card never traps fixed positioning) */}
+      {showAddSingerModal && createPortal(
+        <div className="modal-overlay" style={{ zIndex: 1200, alignItems: 'center', padding: '1rem' }}>
+          <div className="modal-content" style={{ maxWidth: '430px', width: '100%' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h3 style={{ fontSize: '1.25rem', margin: 0 }}>Add Regular Singer</h3>
               <button type="button" onClick={() => setShowAddSingerModal(false)} className="btn btn-outline btn-sm">
@@ -412,7 +413,6 @@ export default function SingerSwitcherCard({
                   onChange={(e) => setNewSingerName(e.target.value)}
                   className="input-field"
                   required
-                  autoFocus
                 />
               </div>
 
@@ -443,11 +443,12 @@ export default function SingerSwitcherCard({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Customize Singer Songs Checklist Modal */}
-      {editingSinger && (
+      {editingSinger && createPortal(
         <div className="modal-overlay" style={{ zIndex: 1200 }}>
           <div className="modal-content" style={{ maxWidth: '520px', maxHeight: '88vh', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
@@ -545,7 +546,8 @@ export default function SingerSwitcherCard({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
