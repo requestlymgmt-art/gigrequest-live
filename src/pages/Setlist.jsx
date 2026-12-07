@@ -24,6 +24,7 @@ import { useAuth } from '../context/AuthContext';
 import SongArtwork from '../components/common/SongArtwork';
 import SongGenreBadge from '../components/common/SongGenreBadge';
 import AlphabetFastScroll from '../components/common/AlphabetFastScroll';
+import SingerSwitcherCard from '../components/setlist/SingerSwitcherCard';
 import { getSongMetadata, getSongGenre, searchSongSuggestions } from '../utils/artwork';
 import {
   mergeDemoSongs,
@@ -40,7 +41,7 @@ const POPULAR_GENRES = [
 ];
 
 export default function Setlist() {
-  const { profile, bandId, isDemoMode } = useAuth();
+  const { profile, bandId, isDemoMode, refreshProfile } = useAuth();
   const effectiveBandId = bandId || profile?.id || DEMO_BAND_ID;
 
   const [songs, setSongs] = useState([]);
@@ -836,6 +837,15 @@ export default function Setlist() {
           </button>
         </div>
       </div>
+
+      {/* Tonight's Singer Switcher (Optional) */}
+      <SingerSwitcherCard
+        effectiveBandId={effectiveBandId}
+        isDemoMode={isDemoMode}
+        profile={profile}
+        songs={songs}
+        onProfileRefresh={refreshProfile}
+      />
 
       {/* Quick Summary Pill Bar */}
       <div style={{

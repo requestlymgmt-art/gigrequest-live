@@ -182,6 +182,7 @@ export default function FanLivePage() {
   const [directTipAmount, setDirectTipAmount] = useState(10);
   const [activeEvent, setActiveEvent] = useState(null);
   const [venueProfile, setVenueProfile] = useState(null);
+  const [activeSinger, setActiveSinger] = useState(null);
 
   // Fetch band profile & active songs (resolving Venue -> Active Performer if applicable)
   const fetchBandData = async () => {
@@ -244,12 +245,49 @@ export default function FanLivePage() {
           .order('title', { ascending: true });
 
         if (bandData.id === DEMO_BAND_ID) {
-          setSongs(mergeDemoSongs(songsData || []).filter((s) => s.is_active !== false));
+          let demoList = mergeDemoSongs(songsData || []).filter((s) => s.is_active !== false);
+          try {
+            const demoSingerId = localStorage.getItem('requestly_demo_active_singer_id');
+            const demoSingers = JSON.parse(localStorage.getItem('requestly_demo_singers_v1') || '[]');
+            const foundSinger = demoSingerId ? demoSingers.find((s) => s.id === demoSingerId) : null;
+            if (foundSinger && Array.isArray(foundSinger.song_ids)) {
+              const allowed = new Set(foundSinger.song_ids);
+              demoList = demoList.filter((s) => allowed.has(s.id));
+              setActiveSinger(foundSinger);
+            } else {
+              setActiveSinger(null);
+            }
+          } catch {
+            setActiveSinger(null);
+          }
+          setSongs(demoList);
         } else {
-          setSongs(songsData || []);
+          let finalSongs = songsData || [];
+          if (bandData.active_singer_id) {
+            try {
+              const { data: singerData } = await supabase
+                .from('band_singers')
+                .select('*')
+                .eq('id', bandData.active_singer_id)
+                .maybeSingle();
+              if (singerData && Array.isArray(singerData.song_ids)) {
+                const allowed = new Set(singerData.song_ids);
+                finalSongs = finalSongs.filter((s) => allowed.has(s.id));
+                setActiveSinger(singerData);
+              } else {
+                setActiveSinger(null);
+              }
+            } catch {
+              setActiveSinger(null);
+            }
+          } else {
+            setActiveSinger(null);
+          }
+          setSongs(finalSongs);
         }
       } else {
         setActiveEvent(null);
+        setActiveSinger(null);
         setSongs([]);
       }
     } catch (err) {
@@ -326,6 +364,9 @@ export default function FanLivePage() {
         },
         (payload) => {
           setBand((prev) => ({ ...prev, ...payload.new }));
+          if (payload.new?.active_singer_id !== payload.old?.active_singer_id) {
+            fetchBandData();
+          }
         }
       )
       .subscribe();
@@ -705,6 +746,14 @@ export default function FanLivePage() {
           <p style={{ fontSize: '0.875rem', color: '#60a5fa', fontWeight: 600, marginBottom: '0.75rem' }}>
             {band.genre}
           </p>
+        )}
+
+        {activeSinger && (
+          <div style={{ marginBottom: '0.75rem' }}>
+            <span className="badge badge-emerald" style={{ fontSize: '0.78rem' }}>
+              🎤 Tonight&apos;s Singer: {activeSinger.name}
+            </span>
+          </div>
         )}
 
         {band.bio && (

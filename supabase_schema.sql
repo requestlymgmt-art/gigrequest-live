@@ -36,8 +36,17 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS venue_pin TEXT DEFAULT '';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS active_performer_id UUID;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS next_performer_name TEXT DEFAULT '';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS next_performer_time TEXT DEFAULT '';
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS active_singer_id UUID;
 ALTER TABLE public.requests ADD COLUMN IF NOT EXISTS payout_status TEXT DEFAULT 'split';
 ALTER TABLE public.requests ADD COLUMN IF NOT EXISTS stripe_transfer_id TEXT DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS public.band_singers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  band_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  song_ids JSONB DEFAULT '[]'::jsonb NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS public.push_subscriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -179,6 +188,22 @@ DO $$ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'App settings are updatable') THEN
     CREATE POLICY "App settings are updatable" ON public.app_settings FOR UPDATE USING (true);
+  END IF;
+END $$;
+
+ALTER TABLE public.band_singers ENABLE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band singers are viewable by everyone') THEN
+    CREATE POLICY "Band singers are viewable by everyone" ON public.band_singers FOR SELECT USING (true);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band owners can insert their own singers') THEN
+    CREATE POLICY "Band owners can insert their own singers" ON public.band_singers FOR INSERT WITH CHECK (auth.uid() = band_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band owners can update their own singers') THEN
+    CREATE POLICY "Band owners can update their own singers" ON public.band_singers FOR UPDATE USING (auth.uid() = band_id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Band owners can delete their own singers') THEN
+    CREATE POLICY "Band owners can delete their own singers" ON public.band_singers FOR DELETE USING (auth.uid() = band_id);
   END IF;
 END $$;
 

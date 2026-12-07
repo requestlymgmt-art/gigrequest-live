@@ -453,47 +453,27 @@ export default function AdminDashboard() {
     }).sort((a, b) => b.totalEarned - a.totalEarned || b.totalRequests - a.totalRequests);
   }, [bands, requests, events]);
 
-  // Automated Dynamic Calculation for Velvet & Soul & Platform Breakdown
-  const velvetMetrics = useMemo(() => {
-    const velvetCandidates = bands.filter(
-      (b) => b.slug === 'velvetandsoul' || b.band_name?.toLowerCase().includes('velvet')
+  // Live Stripe Platform & Held Payouts Metrics
+  const platformStripeMetrics = useMemo(() => {
+    const heldReqs = requests.filter(
+      (r) =>
+        r.payout_status === 'held' &&
+        r.status !== 'declined' &&
+        r.payment_status !== 'refunded' &&
+        r.payment_status !== 'cancelled'
     );
-    // Pick the Velvet profile that actually has paid requests (or connected Stripe account), not an empty duplicate
-    const velvetScored = velvetCandidates.map((b) => {
-      const paid = requests.filter(
-        (r) =>
-          r.band_id === b.id &&
-          r.status !== 'declined' &&
-          r.payment_status !== 'refunded' &&
-          r.payment_status !== 'cancelled'
-      );
-      return { band: b, paid };
-    }).sort((a, b) => b.paid.length - a.paid.length);
-
-    const velvetBand = velvetScored[0]?.band || null;
-    const paidReqs = velvetScored[0]?.paid || [];
-    const velvetId = velvetBand?.id;
-
-    const bandEarned = paidReqs.reduce(
+    const totalHeldDollars = heldReqs.reduce(
       (sum, r) => sum + (Number(r.song_price) || 0) + (Number(r.tip_amount) || 0),
       0
     );
-    const requestlyFeeKept = paidReqs.reduce((sum, r) => {
-      const sub = (Number(r.song_price) || 0) + (Number(r.tip_amount) || 0);
-      return sum + (sub > 20 ? Number((sub * 0.1).toFixed(2)) : 2.0);
-    }, 0);
     const totalPlatformStripe = Number(stripeBalance.available || 0) + Number(stripeBalance.pending || 0);
 
     return {
-      bandId: velvetId,
-      bandName: velvetBand?.band_name || 'Velvet & Soul',
-      bandAccountId: velvetBand?.stripe_account_id || 'acct_1UdXMHQdTw6v72mX',
-      paidCount: paidReqs.length,
-      bandEarned,
+      heldCount: heldReqs.length,
+      totalHeldDollars,
       totalPlatformStripe,
-      requestlyFeeKept,
     };
-  }, [bands, requests, stripeBalance]);
+  }, [requests, stripeBalance]);
 
   // Per-Night / Event Earnings Breakdown
   const eventsWithEarnings = useMemo(() => {
@@ -690,73 +670,47 @@ export default function AdminDashboard() {
         boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)'
       }}>
         <div style={{ flex: '1 1 350px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
             <CreditCard size={18} color="#60a5fa" />
             <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-              Stripe Platform Balance &amp; {velvetMetrics.bandName} Back-Pay
+              Stripe Automatic Split &amp; Platform Balance
             </h3>
-            <span className={stripeBalance.available > 0 ? 'badge badge-emerald' : 'badge badge-amber'} style={{ fontSize: '0.72rem' }}>
-              {stripeBalance.available > 0
-                ? `$${stripeBalance.available.toFixed(2)} Available`
-                : stripeBalance.pending > 0
-                  ? `$${stripeBalance.pending.toFixed(2)} Clearing`
-                  : 'Live Stripe Balance'}
+            <span className="badge badge-emerald" style={{ fontSize: '0.72rem' }}>
+              Auto-Split Active
             </span>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', margin: 0, lineHeight: 1.5 }}>
-            Live Stripe platform balance (${velvetMetrics.totalPlatformStripe.toFixed(2)} = ${stripeBalance.available.toFixed(2)} available + ${stripeBalance.pending.toFixed(2)} pending) across {velvetMetrics.paidCount} paid requests for {velvetMetrics.bandName}: <strong>${velvetMetrics.bandEarned.toFixed(2)} in band earnings</strong> (100% of songs &amp; tips) and <strong>${velvetMetrics.requestlyFeeKept.toFixed(2)} in Requestly platform fees</strong>.
+            Connected bands receive 100% of song requests &amp; tips automatically at checkout via Stripe Destination Charges, while Requestly keeps its platform fee ($2 flat or 10% above $20). Any unconnected band payouts are held and auto-released once they complete Stripe onboarding.
           </p>
-          {backpayResult && (
-            <div style={{
-              marginTop: '0.75rem',
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              fontSize: '0.82rem',
-              background: backpayResult.success ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-              border: `1px solid ${backpayResult.success ? '#10b981' : '#ef4444'}`,
-              color: backpayResult.success ? '#34d399' : '#f87171',
-            }}>
-              {backpayResult.message}
-            </div>
-          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
           <div style={{ textAlign: 'right' }}>
             <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>
-              Total in Stripe
+              Live Stripe Balance
             </span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-              ${velvetMetrics.totalPlatformStripe.toFixed(2)}
+            <span style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff' }}>
+              ${platformStripeMetrics.totalPlatformStripe.toFixed(2)}
             </span>
           </div>
 
           <div style={{ textAlign: 'right', borderLeft: '1px solid rgba(255, 255, 255, 0.1)', paddingLeft: '1rem' }}>
-            <span style={{ fontSize: '0.7rem', color: '#6ee7b7', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', fontWeight: 700 }}>
-              Band Owed (100%)
+            <span style={{ fontSize: '0.7rem', color: '#fbbf24', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', fontWeight: 700 }}>
+              Held ({platformStripeMetrics.heldCount})
             </span>
-            <span style={{ fontSize: '1.4rem', fontWeight: 900, color: '#10b981' }}>
-              ${velvetMetrics.bandEarned.toFixed(2)}
+            <span style={{ fontSize: '1.35rem', fontWeight: 900, color: platformStripeMetrics.totalHeldDollars > 0 ? '#fbbf24' : '#34d399' }}>
+              ${platformStripeMetrics.totalHeldDollars.toFixed(2)}
             </span>
           </div>
 
           <div style={{ textAlign: 'right', borderLeft: '1px solid rgba(255, 255, 255, 0.1)', paddingLeft: '1rem' }}>
             <span style={{ fontSize: '0.7rem', color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', fontWeight: 700 }}>
-              Requestly Fee Kept
+              Total Fees Kept
             </span>
-            <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#60a5fa' }}>
-              +${velvetMetrics.requestlyFeeKept.toFixed(2)}
+            <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#60a5fa' }}>
+              +${kpis.totalPlatformFees.toFixed(2)}
             </span>
           </div>
-
-          <button
-            onClick={() => handleExecuteBackPay(velvetMetrics.bandAccountId, velvetMetrics.bandEarned)}
-            disabled={executingBackpay || velvetMetrics.bandEarned <= 0}
-            className="btn btn-primary btn-sm"
-            style={{ fontWeight: 700, padding: '0.65rem 1.1rem' }}
-          >
-            {executingBackpay ? 'Transferring...' : `Transfer $${velvetMetrics.bandEarned.toFixed(2)} Back-Pay to ${velvetMetrics.bandName}`}
-          </button>
         </div>
       </div>
 
