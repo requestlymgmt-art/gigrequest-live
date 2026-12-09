@@ -232,7 +232,7 @@ export default function VenueStagePanel({ profile, effectiveBandId, onProfileRef
                 <QrCode size={15} />
                 <span>Venue QR Code</span>
               </Link>
-              <Link to={`/live/${profile.slug}`} target="_blank" className="btn btn-outline btn-sm">
+              <Link to={`/${profile.slug}`} state={{ fromApp: true }} className="btn btn-outline btn-sm">
                 <ExternalLink size={15} />
                 <span>Preview Venue Page</span>
               </Link>
