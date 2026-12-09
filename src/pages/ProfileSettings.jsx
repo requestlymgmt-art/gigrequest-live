@@ -38,6 +38,7 @@ const isLegacyTest = (rawId) => Boolean(rawId && (rawId.startsWith('acct_test_')
 
 export default function ProfileSettings() {
   const { profile, updateProfile, refreshProfile, isDemoMode } = useAuth();
+  const isVenue = profile?.profile_type === 'venue';
   const [searchParams] = useSearchParams();
   const [saving, setSaving] = useState(false);
   const [connectingStripe, setConnectingStripe] = useState(false);
@@ -362,9 +363,13 @@ export default function ProfileSettings() {
         borderBottom: '1px solid var(--border-subtle)'
       }}>
         <div style={{ flex: '1 1 240px' }}>
-          <h1 style={{ fontSize: '2rem', marginBottom: '0.25rem', lineHeight: 1.15 }}>Band Profile &amp; Stripe</h1>
+          <h1 style={{ fontSize: '2rem', marginBottom: '0.25rem', lineHeight: 1.15 }}>
+            {isVenue ? 'Venue Profile & Settings' : 'Band Profile & Stripe'}
+          </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            Configure your public profile, setlist options, and payout details.
+            {isVenue
+              ? 'Configure your public venue profile, QR URL, and stage appearance.'
+              : 'Configure your public profile, setlist options, and payout details.'}
           </p>
         </div>
 
@@ -395,16 +400,16 @@ export default function ProfileSettings() {
       </div>
 
       <form id="band-settings-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-        {/* Band Identity Card */}
+        {/* Band / Venue Identity Card */}
         <div className="glass-card">
           <h3 style={{ fontSize: '1.25rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Music size={18} color="#3b82f6" />
-            <span>Band Identity</span>
+            <span>{isVenue ? 'Venue Identity' : 'Band Identity'}</span>
           </h3>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
             <div>
-              <label className="label">Band / Artist Name *</label>
+              <label className="label">{isVenue ? 'Venue Name *' : 'Band / Artist Name *'}</label>
               <input
                 type="text"
                 value={formData.band_name}
@@ -599,6 +604,18 @@ export default function ProfileSettings() {
           </div>
         </div>
 
+        {isVenue ? (
+          <div className="glass-card" style={{ border: '1px solid rgba(59, 130, 246, 0.35)' }}>
+            <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <ShieldCheck size={18} color="#3b82f6" />
+              <span>Venue Payout &amp; Setlist Rules</span>
+            </h3>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', lineHeight: 1.55, margin: 0 }}>
+              Venue accounts do not connect a Stripe account or manage a setlist. Whichever performer checks in to your stage via PIN uses their own setlist, pricing, and Stripe Connect Express account — 100% of fan song requests and tips go directly to the performing artist.
+            </p>
+          </div>
+        ) : (
+        <>
         {/* Live Tipping & Request Settings Card */}
         <div className="glass-card">
           <h3 style={{ fontSize: '1.25rem', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -1049,6 +1066,8 @@ export default function ProfileSettings() {
             </div>
           )}
         </div>
+        </>
+        )}
       </form>
 
       {/* Interactive Pan & Zoom Image Crop Modal */}

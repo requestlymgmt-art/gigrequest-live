@@ -93,12 +93,13 @@ export default function Navbar() {
     }
   };
 
+  const isVenue = profile?.profile_type === 'venue';
   const navLinks = [
     { name: 'Live Queue', path: '/dashboard', icon: Radio },
     { name: 'Analytics', path: '/analytics', icon: BarChart3 },
-    { name: 'Setlist & Pricing', path: '/setlist', icon: Music2 },
-    { name: 'Gig QR Code', path: '/qr-code', icon: QrCode },
-    { name: 'Settings & Stripe', path: '/settings', icon: Settings },
+    ...(!isVenue ? [{ name: 'Setlist & Pricing', path: '/setlist', icon: Music2 }] : []),
+    { name: isVenue ? 'Venue QR Code' : 'Gig QR Code', path: '/qr-code', icon: QrCode },
+    { name: isVenue ? 'Venue Settings' : 'Settings & Stripe', path: '/settings', icon: Settings },
   ];
 
   return (

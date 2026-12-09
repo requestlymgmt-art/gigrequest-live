@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react';
-import { 
-  Music2, 
-  Plus, 
-  Upload, 
-  Trash2, 
-  Edit3, 
-  Check, 
-  X, 
-  DollarSign, 
-  Search, 
-  Filter, 
-  ToggleLeft, 
+import {
+  Music2,
+  Plus,
+  Upload,
+  Trash2,
+  Edit3,
+  Check,
+  X,
+  DollarSign,
+  Search,
+  Filter,
+  ToggleLeft,
   ToggleRight,
   FileText,
   AlertCircle,
@@ -36,7 +36,7 @@ import {
 import toast from 'react-hot-toast';
 
 const POPULAR_GENRES = [
-  'Rock', 'Pop', 'Country', 'R&B / Soul', 'Hip-Hop', 
+  'Rock', 'Pop', 'Country', 'R&B / Soul', 'Hip-Hop',
   'Jazz', 'Blues', 'Latin', 'Funk', 'Reggae', 'Acoustic', 'Folk', 'Alternative'
 ];
 
@@ -451,7 +451,7 @@ export default function Setlist() {
 
     try {
       const priceNum = Math.max(1, parseFloat(formData.price) || 5);
-      
+
       // If genre was left blank or generic, resolve it automatically via iTunes catalog
       let resolvedGenre = formData.genre.trim();
       if (!resolvedGenre || resolvedGenre === 'General' || resolvedGenre === 'Live Cover') {
@@ -784,9 +784,26 @@ export default function Setlist() {
     });
 
   const activeSongsCount = songs.filter((s) => s.is_active).length;
-  const avgPrice = songs.length > 0 
+  const avgPrice = songs.length > 0
     ? (songs.reduce((sum, s) => sum + Number(s.price), 0) / songs.length).toFixed(2)
     : '5.00';
+
+  if (profile?.profile_type === 'venue') {
+    return (
+      <div className="container" style={{ padding: '3rem 1.25rem 5rem', maxWidth: '640px' }}>
+        <div className="glass-card" style={{ padding: '2rem', textAlign: 'center', borderColor: 'rgba(59, 130, 246, 0.35)' }}>
+          <Music2 size={36} color="#60a5fa" style={{ margin: '0 auto 0.75rem' }} />
+          <h2 style={{ fontSize: '1.45rem', marginBottom: '0.5rem' }}>Setlists Are Managed by Performers</h2>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+            Venue accounts share one permanent QR code across acts. Each performer who checks in with your PIN automatically brings their own setlist, pricing, and Stripe payouts.
+          </p>
+          <a href="/dashboard" className="btn btn-primary btn-sm">
+            Back to Venue Stage Hub
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container" style={{ padding: '2rem 1.25rem 5rem' }}>
@@ -1017,127 +1034,127 @@ export default function Setlist() {
                     transition: 'background 0.15s ease'
                   }}
                 >
-                {/* Song Artwork + Info */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 250px' }}>
-                  <SongArtwork
-                    title={song.title}
-                    artist={song.artist}
-                    imageUrl={song.image_url}
-                    size={46}
-                    radius={8}
-                  />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                      <h4 style={{ fontSize: '1.05rem', color: '#fff', fontWeight: 700, wordBreak: 'break-word' }}>
-                        {song.title}
-                      </h4>
-                      <SongGenreBadge genre={song.genre} title={song.title} artist={song.artist} />
+                  {/* Song Artwork + Info */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flex: '1 1 250px' }}>
+                    <SongArtwork
+                      title={song.title}
+                      artist={song.artist}
+                      imageUrl={song.image_url}
+                      size={46}
+                      radius={8}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                        <h4 style={{ fontSize: '1.05rem', color: '#fff', fontWeight: 700, wordBreak: 'break-word' }}>
+                          {song.title}
+                        </h4>
+                        <SongGenreBadge genre={song.genre} title={song.title} artist={song.artist} />
+                      </div>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                        {song.artist} {song.note ? `• ${song.note}` : ''}
+                      </p>
                     </div>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                      {song.artist} {song.note ? `• ${song.note}` : ''}
-                    </p>
+                  </div>
+
+                  {/* Price Display & Quick Edit */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', maxWidth: '100%' }}>
+                    {isEditing ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <input
+                          type="number"
+                          step="1"
+                          min="1"
+                          defaultValue={song.price}
+                          id={`price-input-${song.id}`}
+                          style={{
+                            width: '75px',
+                            padding: '0.35rem 0.5rem',
+                            background: 'rgba(0,0,0,0.5)',
+                            border: '1px solid var(--accent-blue)',
+                            borderRadius: '6px',
+                            color: '#fff',
+                            fontWeight: 700
+                          }}
+                        />
+                        <button
+                          onClick={() => {
+                            const input = document.getElementById(`price-input-${song.id}`);
+                            if (input) handleUpdatePrice(song.id, input.value);
+                          }}
+                          className="btn btn-emerald btn-sm"
+                          style={{ padding: '0.35rem 0.6rem' }}
+                        >
+                          <Check size={14} />
+                        </button>
+                        <button
+                          onClick={() => setEditingSongId(null)}
+                          className="btn btn-outline btn-sm"
+                          style={{ padding: '0.35rem 0.6rem' }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => setEditingSongId(song.id)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.3rem',
+                          background: 'rgba(16, 185, 129, 0.12)',
+                          border: '1px solid rgba(16, 185, 129, 0.3)',
+                          padding: '0.36rem 0.65rem',
+                          borderRadius: 'var(--radius-md)',
+                          cursor: 'pointer',
+                          color: '#34d399',
+                          fontWeight: 700,
+                          fontSize: '0.88rem'
+                        }}
+                        title="Click to edit price"
+                      >
+                        <DollarSign size={14} />
+                        <span>{Number(song.price).toFixed(2)}</span>
+                        <Edit3 size={12} color="var(--text-dim)" style={{ marginLeft: '2px' }} />
+                      </div>
+                    )}
+
+                    {/* Active Toggle Switch */}
+                    <button
+                      onClick={() => handleToggleActive(song)}
+                      className="btn btn-outline btn-sm"
+                      style={{
+                        padding: '0.36rem 0.6rem',
+                        color: song.is_active ? '#10b981' : 'var(--text-dim)',
+                      }}
+                      title={song.is_active ? 'Pause requests for this song' : 'Enable requests'}
+                    >
+                      {song.is_active ? 'Active' : 'Paused'}
+                    </button>
+
+                    {/* Edit Song & Genre */}
+                    <button
+                      onClick={() => handleOpenEditSong(song)}
+                      className="btn btn-outline btn-sm"
+                      style={{ padding: '0.36rem 0.6rem', color: '#60a5fa' }}
+                      title="Edit song title, artist, genre, or price"
+                    >
+                      <Edit3 size={14} />
+                      <span>Edit</span>
+                    </button>
+
+                    {/* Delete */}
+                    <button
+                      onClick={() => handleDeleteSong(song.id, song.title)}
+                      className="btn btn-outline btn-sm"
+                      style={{ padding: '0.36rem 0.55rem', color: '#f87171' }}
+                      title="Remove from setlist"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
-
-                {/* Price Display & Quick Edit */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', maxWidth: '100%' }}>
-                  {isEditing ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <input
-                        type="number"
-                        step="1"
-                        min="1"
-                        defaultValue={song.price}
-                        id={`price-input-${song.id}`}
-                        style={{
-                          width: '75px',
-                          padding: '0.35rem 0.5rem',
-                          background: 'rgba(0,0,0,0.5)',
-                          border: '1px solid var(--accent-blue)',
-                          borderRadius: '6px',
-                          color: '#fff',
-                          fontWeight: 700
-                        }}
-                      />
-                      <button
-                        onClick={() => {
-                          const input = document.getElementById(`price-input-${song.id}`);
-                          if (input) handleUpdatePrice(song.id, input.value);
-                        }}
-                        className="btn btn-emerald btn-sm"
-                        style={{ padding: '0.35rem 0.6rem' }}
-                      >
-                        <Check size={14} />
-                      </button>
-                      <button
-                        onClick={() => setEditingSongId(null)}
-                        className="btn btn-outline btn-sm"
-                        style={{ padding: '0.35rem 0.6rem' }}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ) : (
-                    <div
-                      onClick={() => setEditingSongId(song.id)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.3rem',
-                        background: 'rgba(16, 185, 129, 0.12)',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
-                        padding: '0.36rem 0.65rem',
-                        borderRadius: 'var(--radius-md)',
-                        cursor: 'pointer',
-                        color: '#34d399',
-                        fontWeight: 700,
-                        fontSize: '0.88rem'
-                      }}
-                      title="Click to edit price"
-                    >
-                      <DollarSign size={14} />
-                      <span>{Number(song.price).toFixed(2)}</span>
-                      <Edit3 size={12} color="var(--text-dim)" style={{ marginLeft: '2px' }} />
-                    </div>
-                  )}
-
-                  {/* Active Toggle Switch */}
-                  <button
-                    onClick={() => handleToggleActive(song)}
-                    className="btn btn-outline btn-sm"
-                    style={{
-                      padding: '0.36rem 0.6rem',
-                      color: song.is_active ? '#10b981' : 'var(--text-dim)',
-                    }}
-                    title={song.is_active ? 'Pause requests for this song' : 'Enable requests'}
-                  >
-                    {song.is_active ? 'Active' : 'Paused'}
-                  </button>
-
-                  {/* Edit Song & Genre */}
-                  <button
-                    onClick={() => handleOpenEditSong(song)}
-                    className="btn btn-outline btn-sm"
-                    style={{ padding: '0.36rem 0.6rem', color: '#60a5fa' }}
-                    title="Edit song title, artist, genre, or price"
-                  >
-                    <Edit3 size={14} />
-                    <span>Edit</span>
-                  </button>
-
-                  {/* Delete */}
-                  <button
-                    onClick={() => handleDeleteSong(song.id, song.title)}
-                    className="btn btn-outline btn-sm"
-                    style={{ padding: '0.36rem 0.55rem', color: '#f87171' }}
-                    title="Remove from setlist"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
               </div>
-            </div>
-          );
+            );
           })}
         </div>
       )}
