@@ -324,3 +324,55 @@ export async function verifyStripeConnectAccount(accountId) {
   }
   return { success: false };
 }
+
+/**
+ * Fetch live Stripe Express balance & instant payout eligibility for a connected band account
+ */
+export async function getInstantPayoutStatus(accountId) {
+  try {
+    const res = await fetch('/.netlify/functions/instant-payout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'get-status', accountId }),
+    });
+    return await res.json();
+  } catch (err) {
+    console.error('Instant payout status error:', err);
+    return { success: false, error: err.message || 'Unable to load instant payout balance' };
+  }
+}
+
+/**
+ * Trigger an Instant Payout from the band's connected Stripe Express balance.
+ * Stripe Express fee is deducted from the band's earnings, not Requestly.
+ */
+export async function triggerInstantPayout(accountId) {
+  try {
+    const res = await fetch('/.netlify/functions/instant-payout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create-instant-payout', accountId }),
+    });
+    return await res.json();
+  } catch (err) {
+    console.error('Instant payout execution error:', err);
+    return { success: false, error: err.message || 'Failed to trigger instant payout' };
+  }
+}
+
+/**
+ * Generate a 1-click Stripe Express Dashboard login link (for adding an instant-eligible debit card)
+ */
+export async function getStripeExpressLoginLink(accountId) {
+  try {
+    const res = await fetch('/.netlify/functions/instant-payout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'create-express-login', accountId }),
+    });
+    return await res.json();
+  } catch (err) {
+    console.error('Express login link error:', err);
+    return { success: false, error: err.message || 'Unable to open Stripe Express dashboard' };
+  }
+}

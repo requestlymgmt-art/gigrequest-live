@@ -31,6 +31,7 @@ import { initiateStripeConnectOnboarding, verifyStripeConnectAccount } from '../
 import { uploadCoverImage } from '../cloudinary/upload';
 import { useAuth } from '../context/AuthContext';
 import ImageCropModal from '../components/common/ImageCropModal';
+import InstantPayoutCard from '../components/common/InstantPayoutCard';
 import toast from 'react-hot-toast';
 
 const isLegacyTest = (rawId) => Boolean(rawId && (rawId.startsWith('acct_test_') || rawId.includes('test')));
@@ -960,6 +961,8 @@ export default function ProfileSettings() {
                   <span>Automatic 2-business-day rolling payout schedule is active.</span>
                 </div>
               </div>
+
+              <InstantPayoutCard stripeAccountId={formData.stripe_account_id || profile?.stripe_account_id} />
             </div>
           ) : (
             <div style={{

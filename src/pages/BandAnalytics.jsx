@@ -21,6 +21,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { supabase, DEMO_BAND_ID } from '../lib/supabase';
 import SongArtwork from '../components/common/SongArtwork';
+import InstantPayoutCard from '../components/common/InstantPayoutCard';
 
 export default function BandAnalytics() {
   const { user, profile, bandId } = useAuth();
@@ -459,6 +460,10 @@ export default function BandAnalytics() {
               </div>
             </div>
           </div>
+
+          {profile?.stripe_account_id && (
+            <InstantPayoutCard stripeAccountId={profile.stripe_account_id} compact />
+          )}
 
           {/* Key Metric Summary Cards */}
           <div style={{
