@@ -416,7 +416,7 @@ export default function FanLivePage() {
         if (freshReq) {
           updateActiveRequestTrack(freshReq);
         }
-      } catch {}
+      } catch { }
     };
 
     const channel = supabase
@@ -561,7 +561,26 @@ export default function FanLivePage() {
   // Venue Idle Mode: No performer is currently assigned to this venue's QR code
   if (venueProfile && !venueProfile.active_performer_id) {
     return (
-      <div style={{ maxWidth: '560px', margin: '0 auto', padding: '3rem 1rem 5rem', textAlign: 'center' }}>
+      <div style={{ maxWidth: '560px', margin: '0 auto', padding: 'calc(env(safe-area-inset-top, 0px) + 1rem) 1rem 5rem', textAlign: 'center' }}>
+        {openedFromApp && (
+          <div style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate('/dashboard');
+                }
+              }}
+              className="btn btn-outline btn-sm"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+            >
+              <ArrowLeft size={16} />
+              <span>Go Back</span>
+            </button>
+          </div>
+        )}
         <div className="glass-card" style={{ padding: '2.25rem 1.5rem', borderColor: 'rgba(59, 130, 246, 0.35)' }}>
           {venueProfile.avatar_url ? (
             <img
@@ -796,79 +815,79 @@ export default function FanLivePage() {
           activeRequestTrack.payment_status === 'cancelled';
 
         return (
-        <div className="glass-card" style={{
-          marginBottom: '1.25rem',
-          padding: '1.25rem',
-          background: isDeclined
-            ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(18, 20, 30, 0.98))'
-            : 'linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(18, 20, 30, 0.98))',
-          borderColor: isDeclined ? 'rgba(245, 158, 11, 0.55)' : '#10b981',
-          borderWidth: '1.5px',
-          boxShadow: isDeclined ? '0 0 22px rgba(245, 158, 11, 0.18)' : '0 0 25px rgba(16, 185, 129, 0.3)'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-            <span style={{
-              fontSize: '0.84rem',
-              fontWeight: 800,
-              color: isDeclined ? '#fbbf24' : '#34d399',
-              textTransform: isDeclined ? 'none' : 'uppercase',
-              letterSpacing: isDeclined ? '0.01em' : '0.05em',
+          <div className="glass-card" style={{
+            marginBottom: '1.25rem',
+            padding: '1.25rem',
+            background: isDeclined
+              ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(18, 20, 30, 0.98))'
+              : 'linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(18, 20, 30, 0.98))',
+            borderColor: isDeclined ? 'rgba(245, 158, 11, 0.55)' : '#10b981',
+            borderWidth: '1.5px',
+            boxShadow: isDeclined ? '0 0 22px rgba(245, 158, 11, 0.18)' : '0 0 25px rgba(16, 185, 129, 0.3)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
+              <span style={{
+                fontSize: '0.84rem',
+                fontWeight: 800,
+                color: isDeclined ? '#fbbf24' : '#34d399',
+                textTransform: isDeclined ? 'none' : 'uppercase',
+                letterSpacing: isDeclined ? '0.01em' : '0.05em',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem'
+              }}>
+                {isDeclined ? "Can't fit this one in tonight" : '✓ THE BAND HAS GOT YOUR REQUEST!'}
+              </span>
+              <button
+                onClick={() => updateActiveRequestTrack(null)}
+                title="Dismiss tracking"
+                style={{ background: 'transparent', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '0.2rem' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <h3 style={{ fontSize: '1.35rem', color: '#fff', marginBottom: '0.2rem', fontWeight: 700 }}>
+              {activeRequestTrack.song_title}
+            </h3>
+            {activeRequestTrack.song_artist && activeRequestTrack.song_artist !== 'Custom Song' && activeRequestTrack.song_artist !== 'Thank You!' && (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.45rem' }}>
+                by {activeRequestTrack.song_artist}
+              </p>
+            )}
+
+            <div style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '0.4rem'
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+              marginTop: '0.65rem',
+              padding: '0.55rem 0.85rem',
+              background: isDeclined ? 'rgba(245, 158, 11, 0.1)' : 'rgba(0, 0, 0, 0.45)',
+              borderRadius: '8px',
+              border: isDeclined ? '1px solid rgba(245, 158, 11, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)'
             }}>
-              {isDeclined ? "Can't fit this one in tonight" : '✓ THE BAND HAS GOT YOUR REQUEST!'}
-            </span>
-            <button
-              onClick={() => updateActiveRequestTrack(null)}
-              title="Dismiss tracking"
-              style={{ background: 'transparent', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: '0.2rem' }}
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <h3 style={{ fontSize: '1.35rem', color: '#fff', marginBottom: '0.2rem', fontWeight: 700 }}>
-            {activeRequestTrack.song_title}
-          </h3>
-          {activeRequestTrack.song_artist && activeRequestTrack.song_artist !== 'Custom Song' && activeRequestTrack.song_artist !== 'Thank You!' && (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '0.45rem' }}>
-              by {activeRequestTrack.song_artist}
-            </p>
-          )}
-
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.5rem',
-            marginTop: '0.65rem',
-            padding: '0.55rem 0.85rem',
-            background: isDeclined ? 'rgba(245, 158, 11, 0.1)' : 'rgba(0, 0, 0, 0.45)',
-            borderRadius: '8px',
-            border: isDeclined ? '1px solid rgba(245, 158, 11, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              {!isDeclined && <span className="live-pulse" />}
-              <span style={{ fontSize: '0.88rem', color: isDeclined ? '#fde68a' : '#fff', fontWeight: 700, lineHeight: 1.45 }}>
-                {isDeclined
-                  ? 'Your tip has been fully refunded.'
-                  : activeRequestTrack.status === 'playing'
-                    ? 'Status: 🎸 NOW PLAYING ON STAGE!'
-                    : activeRequestTrack.status === 'up_next'
-                      ? 'Status: ⚡ UP NEXT ON STAGE!'
-                      : activeRequestTrack.status === 'completed'
-                        ? 'Status: ✅ PLAYED! THANK YOU!'
-                        : 'Status: ⏳ In Band\'s Live Queue'}
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                {!isDeclined && <span className="live-pulse" />}
+                <span style={{ fontSize: '0.88rem', color: isDeclined ? '#fde68a' : '#fff', fontWeight: 700, lineHeight: 1.45 }}>
+                  {isDeclined
+                    ? 'Your tip has been fully refunded.'
+                    : activeRequestTrack.status === 'playing'
+                      ? 'Status: 🎸 NOW PLAYING ON STAGE!'
+                      : activeRequestTrack.status === 'up_next'
+                        ? 'Status: ⚡ UP NEXT ON STAGE!'
+                        : activeRequestTrack.status === 'completed'
+                          ? 'Status: ✅ PLAYED! THANK YOU!'
+                          : 'Status: ⏳ In Band\'s Live Queue'}
+                </span>
+              </div>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: isDeclined ? '#e2e8f0' : '#94a3b8', marginTop: '0.55rem', lineHeight: 1.45 }}>
+              {isDeclined
+                ? "Pick another song from the setlist or suggest something else. We'd love to play for you!"
+                : '💡 Your request stays visible here even if you refresh this page. Status updates live as the band plays!'}
             </div>
           </div>
-          <div style={{ fontSize: '0.8rem', color: isDeclined ? '#e2e8f0' : '#94a3b8', marginTop: '0.55rem', lineHeight: 1.45 }}>
-            {isDeclined
-              ? "Pick another song from the setlist or suggest something else. We'd love to play for you!"
-              : '💡 Your request stays visible here even if you refresh this page. Status updates live as the band plays!'}
-          </div>
-        </div>
         );
       })()}
 
