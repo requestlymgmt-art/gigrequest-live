@@ -245,6 +245,7 @@ export default function StripeEmbeddedCheckout({
             // 2. Obtain or Reuse PaymentIntent (Idempotent per modal session)
             let clientSecret = null;
             let paymentIntentId = null;
+            let payoutStatus = 'split';
 
             if (
               activeIntentRef.current &&
@@ -253,6 +254,7 @@ export default function StripeEmbeddedCheckout({
             ) {
               clientSecret = activeIntentRef.current.clientSecret;
               paymentIntentId = activeIntentRef.current.paymentIntentId;
+              payoutStatus = activeIntentRef.current.payoutStatus || 'split';
             } else {
               const piRes = await fetch('/.netlify/functions/create-payment-intent', {
                 method: 'POST',
@@ -284,12 +286,14 @@ export default function StripeEmbeddedCheckout({
 
               clientSecret = piData.clientSecret;
               paymentIntentId = piData.paymentIntentId;
+              payoutStatus = piData.payoutStatus || 'split';
 
               if (p.idempotencyKey) {
                 activeIntentRef.current = {
                   idempotencyKey: p.idempotencyKey,
                   clientSecret,
                   paymentIntentId,
+                  payoutStatus,
                 };
               }
             }
@@ -334,6 +338,7 @@ export default function StripeEmbeddedCheckout({
                     total_paid: Number(p.amount),
                     status: p.isDirectTip ? 'completed' : 'pending',
                     payment_status: 'paid',
+                    payout_status: payoutStatus,
                     payment_method: paymentIntent?.payment_method_types?.[0] || 'apple_pay',
                     stripe_payment_id: finalStripeId,
                   })
@@ -494,6 +499,7 @@ export default function StripeEmbeddedCheckout({
       // If card payment failed on missing zip code, retrying reuses this exact PaymentIntent
       let clientSecret = null;
       let paymentIntentId = null;
+      let payoutStatus = 'split';
 
       if (
         activeIntentRef.current &&
@@ -502,6 +508,7 @@ export default function StripeEmbeddedCheckout({
       ) {
         clientSecret = activeIntentRef.current.clientSecret;
         paymentIntentId = activeIntentRef.current.paymentIntentId;
+        payoutStatus = activeIntentRef.current.payoutStatus || 'split';
       } else {
         const piRes = await fetch('/.netlify/functions/create-payment-intent', {
           method: 'POST',
@@ -533,12 +540,14 @@ export default function StripeEmbeddedCheckout({
 
         clientSecret = piData.clientSecret;
         paymentIntentId = piData.paymentIntentId;
+        payoutStatus = piData.payoutStatus || 'split';
 
         if (p.idempotencyKey) {
           activeIntentRef.current = {
             idempotencyKey: p.idempotencyKey,
             clientSecret,
             paymentIntentId,
+            payoutStatus,
           };
         }
       }
@@ -590,6 +599,7 @@ export default function StripeEmbeddedCheckout({
               total_paid: Number(p.amount),
               status: p.isDirectTip ? 'completed' : 'pending',
               payment_status: 'paid',
+              payout_status: payoutStatus,
               payment_method: 'card',
               stripe_payment_id: finalStripeId,
             })
