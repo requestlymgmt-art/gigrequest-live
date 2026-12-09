@@ -189,7 +189,7 @@ export default function Register() {
             className="btn btn-primary btn-lg"
             style={{ width: '100%', marginBottom: '1rem' }}
           >
-            <span>{loading ? 'Setting up Profile...' : 'Create Musician Account'}</span>
+            <span>{loading ? 'Setting up Profile...' : (profileType === 'venue' ? 'Create Venue Account' : 'Create Musician Account')}</span>
             <ArrowRight size={18} />
           </button>
         </form>
