@@ -586,7 +586,7 @@ export default function FanLivePage() {
             <img
               src={venueProfile.avatar_url}
               alt={venueProfile.band_name}
-              style={{ width: '88px', height: '88px', borderRadius: '50%', objectFit: 'cover', margin: '0 auto 1rem', border: '3px solid #3b82f6' }}
+              style={{ display: 'block', width: '88px', height: '88px', borderRadius: '50%', objectFit: 'cover', margin: '0 auto 1rem', border: '3px solid #3b82f6' }}
             />
           ) : (
             <div style={{
@@ -598,9 +598,11 @@ export default function FanLivePage() {
             </div>
           )}
 
-          <span className="badge badge-amber" style={{ marginBottom: '0.75rem' }}>
-            STAGE IDLE • BETWEEN SETS
-          </span>
+          <div style={{ marginBottom: '0.75rem' }}>
+            <span className="badge badge-amber">
+              STAGE IDLE
+            </span>
+          </div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', marginBottom: '0.5rem' }}>
             {venueProfile.band_name}
           </h1>
