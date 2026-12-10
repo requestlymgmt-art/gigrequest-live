@@ -24,6 +24,8 @@ export default function VenueStagePanel({ profile, effectiveBandId, onProfileRef
   const [venuePin, setVenuePin] = useState(profile?.venue_pin || '');
   const [nextPerformerName, setNextPerformerName] = useState(profile?.next_performer_name || '');
   const [nextPerformerTime, setNextPerformerTime] = useState(profile?.next_performer_time || '');
+  // Venue website is stored in profiles.cover_url (unused for venues) so no DB migration is required
+  const [venueWebsite, setVenueWebsite] = useState(profile?.cover_url || '');
   const [activePerformer, setActivePerformer] = useState(null);
   const [savingVenue, setSavingVenue] = useState(false);
 
@@ -36,7 +38,8 @@ export default function VenueStagePanel({ profile, effectiveBandId, onProfileRef
     setVenuePin(profile?.venue_pin || '');
     setNextPerformerName(profile?.next_performer_name || '');
     setNextPerformerTime(profile?.next_performer_time || '');
-  }, [profile?.venue_pin, profile?.next_performer_name, profile?.next_performer_time]);
+    setVenueWebsite(profile?.cover_url || '');
+  }, [profile?.venue_pin, profile?.next_performer_name, profile?.next_performer_time, profile?.cover_url]);
 
   // Load currently assigned performer (for venue) or currently assigned venue (for performer)
   useEffect(() => {
@@ -75,12 +78,17 @@ export default function VenueStagePanel({ profile, effectiveBandId, onProfileRef
     }
     setSavingVenue(true);
     try {
+      let cleanWebsite = venueWebsite.trim();
+      if (cleanWebsite && !/^https?:\/\//i.test(cleanWebsite)) {
+        cleanWebsite = `https://${cleanWebsite}`;
+      }
       const { error } = await supabase
         .from('profiles')
         .update({
           venue_pin: cleanPin,
           next_performer_name: nextPerformerName.trim(),
           next_performer_time: nextPerformerTime.trim(),
+          cover_url: cleanWebsite,
         })
         .eq('id', profile.id);
 
@@ -116,11 +124,20 @@ export default function VenueStagePanel({ profile, effectiveBandId, onProfileRef
     if (!profile?.id) return;
     setSavingVenue(true);
     try {
+      const prevPerformerId = profile.active_performer_id;
       const { error } = await supabase
         .from('profiles')
         .update({ active_performer_id: null })
         .eq('id', profile.id);
       if (error) throw error;
+      if (prevPerformerId) {
+        await supabase
+          .from('events')
+          .update({ status: 'ended', ended_at: new Date().toISOString() })
+          .eq('band_id', prevPerformerId)
+          .eq('venue', profile.id)
+          .eq('status', 'live');
+      }
       setActivePerformer(null);
       toast.success('Performer unassigned. Venue QR is now in Idle Mode.');
       onProfileRefresh?.();
@@ -164,6 +181,17 @@ export default function VenueStagePanel({ profile, effectiveBandId, onProfileRef
         .eq('id', venue.id);
 
       if (assignErr) throw assignErr;
+      try {
+        await supabase.from('events').insert({
+          band_id: effectiveBandId,
+          title: `Live at ${venue.band_name}`,
+          venue: venue.id,
+          status: 'live',
+          started_at: new Date().toISOString(),
+        });
+      } catch (_) {
+        // Non-blocking session tracking
+      }
       setAssignedVenue(venue);
       setPinInput('');
       toast.success(`Checked in to ${venue.band_name}! Fans scanning the venue QR now see your setlist.`);
@@ -185,6 +213,16 @@ export default function VenueStagePanel({ profile, effectiveBandId, onProfileRef
         .eq('id', assignedVenue.id);
 
       if (error) throw error;
+      try {
+        await supabase
+          .from('events')
+          .update({ status: 'ended', ended_at: new Date().toISOString() })
+          .eq('band_id', effectiveBandId)
+          .eq('venue', assignedVenue.id)
+          .eq('status', 'live');
+      } catch (_) {
+        // Non-blocking
+      }
       toast.success(`Signed off from ${assignedVenue.band_name}. Venue returned to Idle Mode.`);
       setAssignedVenue(null);
     } catch (err) {
@@ -338,6 +376,17 @@ export default function VenueStagePanel({ profile, effectiveBandId, onProfileRef
                 value={nextPerformerTime}
                 onChange={(e) => setNextPerformerTime(e.target.value)}
                 placeholder="e.g. Tonight at 8:30 PM"
+                className="input-field"
+              />
+            </div>
+
+            <div>
+              <label className="label">Venue Website (Idle Mode Link)</label>
+              <input
+                type="url"
+                value={venueWebsite}
+                onChange={(e) => setVenueWebsite(e.target.value)}
+                placeholder="https://yourvenue.com"
                 className="input-field"
               />
             </div>

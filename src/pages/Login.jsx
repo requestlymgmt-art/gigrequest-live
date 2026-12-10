@@ -87,9 +87,9 @@ export default function Login() {
           }}>
             <Radio size={24} />
           </div>
-          <h2 style={{ fontSize: '1.85rem', marginBottom: '0.35rem' }}>Musician Login</h2>
+          <h2 style={{ fontSize: '1.75rem', marginBottom: '0.35rem' }}>Musician or Venue Login</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            Access your live stage queue, setlist, and earnings.
+            Access your live stage queue, venue hub, setlist, and earnings.
           </p>
         </div>
 

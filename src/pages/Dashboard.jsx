@@ -191,7 +191,33 @@ export default function Dashboard() {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      const rows = data || [];
+      let rows = data || [];
+
+      // For Venue accounts, scope Live Queue & All History strictly to requests received
+      // while the performer was checked in at THIS venue (never expose performer's other gigs).
+      if (isVenue && profile?.id && queueBandId) {
+        const { data: venueSessions } = await supabase
+          .from('events')
+          .select('started_at, ended_at')
+          .eq('band_id', queueBandId)
+          .eq('venue', profile.id);
+
+        if (venueSessions && venueSessions.length > 0) {
+          rows = rows.filter((r) => {
+            const ts = new Date(r.created_at).getTime();
+            return venueSessions.some((s) => {
+              const start = new Date(s.started_at).getTime();
+              const end = s.ended_at ? new Date(s.ended_at).getTime() : Infinity;
+              return ts >= start && ts <= end;
+            });
+          });
+        } else {
+          // Fallback for performers checked in before session tracking: only show requests since last check-in update
+          const sinceMs = new Date(profile.updated_at || Date.now()).getTime();
+          rows = rows.filter((r) => new Date(r.created_at).getTime() >= sinceMs);
+        }
+      }
+
       const testRefundedIds = [];
       const cleaned = rows.filter((r) => {
         const isRefundedOrDeclined =
@@ -702,8 +728,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Venue Stage Hub (only at top for Venue Profiles) */}
-      {isVenue && (
+      {/* Venue Stage Hub (at top only when idle; moves below Live Queue once a performer is active) */}
+      {isVenue && !profile?.active_performer_id && (
         <VenueStagePanel
           profile={profile}
           effectiveBandId={effectiveBandId}
@@ -1207,6 +1233,17 @@ export default function Dashboard() {
         </div>
       )}
         </>
+      )}
+
+      {/* Venue Stage Hub placed below Live Queue while a performer is active */}
+      {isVenue && Boolean(profile?.active_performer_id) && (
+        <div style={{ marginTop: '2rem' }}>
+          <VenueStagePanel
+            profile={profile}
+            effectiveBandId={effectiveBandId}
+            onProfileRefresh={refreshProfile}
+          />
+        </div>
       )}
 
       {!isVenue && (

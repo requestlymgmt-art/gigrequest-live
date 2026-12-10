@@ -628,6 +628,30 @@ export default function FanLivePage() {
             </div>
           </div>
 
+          {venueProfile.cover_url && (
+            <div style={{
+              background: 'rgba(255, 255, 255, 0.04)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              borderRadius: '14px',
+              padding: '1rem 1.25rem',
+              marginBottom: '1.25rem',
+            }}>
+              <p style={{ fontSize: '0.88rem', color: '#cbd5e1', marginBottom: '0.75rem', lineHeight: 1.45 }}>
+                Check out our website to see upcoming shows
+              </p>
+              <a
+                href={/^https?:\/\//i.test(venueProfile.cover_url) ? venueProfile.cover_url : `https://${venueProfile.cover_url}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary btn-sm"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+              >
+                <ExternalLink size={14} />
+                <span>Visit Venue Website</span>
+              </a>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={fetchBandData}
