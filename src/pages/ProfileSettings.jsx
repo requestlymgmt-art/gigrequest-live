@@ -35,6 +35,15 @@ import InstantPayoutCard from '../components/common/InstantPayoutCard';
 import toast from 'react-hot-toast';
 
 const isLegacyTest = (rawId) => Boolean(rawId && (rawId.startsWith('acct_test_') || rawId.includes('test')));
+const normalizeBanner = (text) => {
+  if (!text) return '';
+  const match = text.match(/^(?:[?\s\uFFFD]*Welcome!\s*Scan\s*(?:&|and)?\s*)(choose\b.*)$/i);
+  if (match) {
+    const rest = match[1];
+    return rest.charAt(0).toUpperCase() + rest.slice(1);
+  }
+  return text;
+};
 
 export default function ProfileSettings() {
   const { profile, updateProfile, refreshProfile, isDemoMode } = useAuth();
@@ -84,7 +93,7 @@ export default function ProfileSettings() {
         genre: profile.genre || '',
         bio: profile.bio || '',
         avatar_url: profile.avatar_url || '',
-        announcement_banner: profile.announcement_banner || '',
+        announcement_banner: normalizeBanner(profile.announcement_banner || ''),
         default_min_tip: profile.default_min_tip ?? 5.00,
         allow_custom_song_requests: profile.allow_custom_song_requests ?? true,
         custom_request_price: profile.custom_request_price ?? 15.00,
@@ -596,7 +605,7 @@ export default function ProfileSettings() {
             <label className="label">Stage Announcement Banner</label>
             <input
               type="text"
-              placeholder="e.g. 🎸 Live at the Rooftop Lounge! Welcome!"
+              placeholder="e.g. Choose a song from our setlist and send a request!"
               value={formData.announcement_banner}
               onChange={(e) => setFormData({ ...formData, announcement_banner: e.target.value })}
               className="input-field"
@@ -604,17 +613,7 @@ export default function ProfileSettings() {
           </div>
         </div>
 
-        {isVenue ? (
-          <div className="glass-card" style={{ border: '1px solid rgba(59, 130, 246, 0.35)' }}>
-            <h3 style={{ fontSize: '1.15rem', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <ShieldCheck size={18} color="#3b82f6" />
-              <span>Venue Payout &amp; Setlist Rules</span>
-            </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', lineHeight: 1.55, margin: 0 }}>
-              Venue accounts do not connect a Stripe account or manage a setlist. Whichever performer checks in to your stage via PIN uses their own setlist, pricing, and Stripe Connect Express account — 100% of fan song requests and tips go directly to the performing artist.
-            </p>
-          </div>
-        ) : (
+        {isVenue ? null : (
         <>
         {/* Live Tipping & Request Settings Card */}
         <div className="glass-card">

@@ -150,6 +150,8 @@ export default function Dashboard() {
   }, []);
 
   const effectiveBandId = bandId || profile?.id || DEMO_BAND_ID;
+  const isVenue = profile?.profile_type === 'venue';
+  const queueBandId = isVenue ? (profile?.active_performer_id || null) : effectiveBandId;
   const timerElapsed = useEventTimer(activeEvent?.started_at);
 
   // Sound chime synthesizer using Web Audio API
@@ -174,13 +176,17 @@ export default function Dashboard() {
   };
 
   const fetchRequests = async ({ silent = false } = {}) => {
-    if (!effectiveBandId) return;
+    if (!queueBandId) {
+      setRequests([]);
+      if (!silent) setLoading(false);
+      return;
+    }
     if (!silent) setLoading(true);
     try {
       const { data, error } = await supabase
         .from('requests')
         .select('*')
-        .eq('band_id', effectiveBandId)
+        .eq('band_id', queueBandId)
         .in('payment_status', ['authorized', 'paid', 'refunded'])
         .order('created_at', { ascending: false });
 
@@ -237,18 +243,19 @@ export default function Dashboard() {
     fetchRequests();
     fetchActiveEvent();
 
-    // Setup Supabase Realtime listener for requests
-    const channel = supabase
-      .channel(`band_requests_${effectiveBandId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'requests',
-          filter: `band_id=eq.${effectiveBandId}`,
-        },
-        (payload) => {
+    // Setup Supabase Realtime listener for requests (uses active performer's band_id for venues)
+    const channel = queueBandId
+      ? supabase
+          .channel(`band_requests_${queueBandId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'requests',
+              filter: `band_id=eq.${queueBandId}`,
+            },
+            (payload) => {
           if (payload.eventType === 'INSERT') {
             // ONLY show and chime if the payment or authorization hold is confirmed!
             if (payload.new.payment_status === 'authorized' || payload.new.payment_status === 'paid') {
@@ -306,7 +313,8 @@ export default function Dashboard() {
           }
         }
       )
-      .subscribe();
+      .subscribe()
+      : null;
 
     // Listen to events changes
     const eventChannel = supabase
@@ -342,14 +350,14 @@ export default function Dashboard() {
     }, 8000);
 
     return () => {
-      supabase.removeChannel(channel);
+      if (channel) supabase.removeChannel(channel);
       supabase.removeChannel(eventChannel);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.removeEventListener('focus', handleVisibilityOrFocus);
       window.removeEventListener('pageshow', handleVisibilityOrFocus);
       clearInterval(pollInterval);
     };
-  }, [effectiveBandId]);
+  }, [effectiveBandId, queueBandId]);
 
   // Start Live Event handler
   const handleStartEvent = async ({ title, venue }) => {
@@ -613,18 +621,24 @@ export default function Dashboard() {
       }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.35rem' }}>
-            <span className={activeEvent ? 'live-pulse' : ''} style={{ width: '8px', height: '8px', borderRadius: '50%', background: activeEvent ? '#10b981' : '#64748b' }} />
-            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: activeEvent ? 'var(--accent-emerald)' : 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              {activeEvent ? 'Live Gig Queue Active' : 'Gig Queue (Off-Stage)'}
+            <span className={(isVenue ? Boolean(profile?.active_performer_id) : activeEvent) ? 'live-pulse' : ''} style={{ width: '8px', height: '8px', borderRadius: '50%', background: (isVenue ? Boolean(profile?.active_performer_id) : activeEvent) ? '#10b981' : '#64748b' }} />
+            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: (isVenue ? Boolean(profile?.active_performer_id) : activeEvent) ? 'var(--accent-emerald)' : 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              {isVenue
+                ? (profile?.active_performer_id ? 'Venue Stage Live' : 'Venue Stage Idle')
+                : (activeEvent ? 'Live Gig Queue Active' : 'Gig Queue (Off-Stage)')}
             </span>
           </div>
           <h1 style={{ fontSize: '2rem' }}>
             {profile?.band_name || 'The Groove Collective'}
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            {activeEvent
-              ? `Currently taking requests for "${activeEvent.title}"`
-              : 'Stage is currently idle. Start a live event to take fan requests.'}
+            {isVenue
+              ? (profile?.active_performer_id
+                  ? 'A performer is checked in on your stage. Fan requests appear live below (view-only).'
+                  : 'Stage is currently idle. Share your check-in PIN with a performer to go live.')
+              : (activeEvent
+                  ? `Currently taking requests for "${activeEvent.title}"`
+                  : 'Stage is currently idle. Start a live event to take fan requests.')}
           </p>
         </div>
 
@@ -689,7 +703,7 @@ export default function Dashboard() {
       </div>
 
       {/* Venue Stage Hub (only at top for Venue Profiles) */}
-      {profile?.profile_type === 'venue' && (
+      {isVenue && (
         <VenueStagePanel
           profile={profile}
           effectiveBandId={effectiveBandId}
@@ -697,8 +711,30 @@ export default function Dashboard() {
         />
       )}
 
-      {profile?.profile_type !== 'venue' && (
+      {(!isVenue || Boolean(profile?.active_performer_id)) && (
         <>
+      {isVenue && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+          padding: '0.75rem 1rem',
+          marginBottom: '1rem',
+          borderRadius: '12px',
+          background: 'rgba(59, 130, 246, 0.1)',
+          border: '1px solid rgba(59, 130, 246, 0.3)',
+          color: '#bfdbfe',
+          fontSize: '0.85rem',
+          fontWeight: 600,
+        }}>
+          <span>Live Performer Request Queue (View-Only for Venue)</span>
+          <span style={{ fontSize: '0.78rem', color: '#93c5fd', fontWeight: 500 }}>
+            Checked-in performer manages Accept / Reject
+          </span>
+        </div>
+      )}
       {/* Filter Tabs & Search */}
       <div style={{
         display: 'flex',
@@ -1032,8 +1068,13 @@ export default function Dashboard() {
                     borderTop: '1px solid var(--border-subtle)'
                   }}>
                     <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                      {/* Incoming/Pending: Only Accept or Decline */}
+                      {/* Incoming/Pending: Performer gets Accept/Decline, Venue gets read-only status */}
                       {(req.status === 'pending' || req.status === 'up_next') && (
+                        isVenue ? (
+                          <span className="badge badge-amber" style={{ fontSize: '0.82rem', padding: '0.38rem 0.75rem' }}>
+                            PENDING PERFORMER RESPONSE
+                          </span>
+                        ) : (
                         <>
                           <button
                             onClick={() => handleUpdateStatus(req.id, 'playing')}
@@ -1109,6 +1150,7 @@ export default function Dashboard() {
                             </button>
                           )}
                         </>
+                        )
                       )}
 
                       {/* Once accepted & actively playing */}
@@ -1117,15 +1159,17 @@ export default function Dashboard() {
                           <span className="badge badge-emerald" style={{ fontSize: '0.85rem', padding: '0.4rem 0.75rem' }}>
                             <span className="live-pulse" /> NOW PLAYING ON STAGE
                           </span>
-                          <button
-                            onClick={() => handleUpdateStatus(req.id, 'completed')}
-                            disabled={updatingId === req.id}
-                            className="btn btn-outline btn-sm"
-                            style={{ color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.4)', fontWeight: 600 }}
-                          >
-                            <Check size={14} />
-                            <span>Mark Played ✓</span>
-                          </button>
+                          {!isVenue && (
+                            <button
+                              onClick={() => handleUpdateStatus(req.id, 'completed')}
+                              disabled={updatingId === req.id}
+                              className="btn btn-outline btn-sm"
+                              style={{ color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.4)', fontWeight: 600 }}
+                            >
+                              <Check size={14} />
+                              <span>Mark Played ✓</span>
+                            </button>
+                          )}
                         </div>
                       )}
 
@@ -1144,7 +1188,7 @@ export default function Dashboard() {
                       )}
                     </div>
 
-                    {req.status !== 'pending' && (
+                    {!isVenue && req.status !== 'pending' && (
                       <button
                         onClick={() => handleTogglePin(req)}
                         className="btn btn-outline btn-sm"
@@ -1162,7 +1206,11 @@ export default function Dashboard() {
           })}
         </div>
       )}
+        </>
+      )}
 
+      {!isVenue && (
+        <>
       {/* Live Event Control Bar (hidden when idle empty-queue card is already shown above) */}
       {(activeEvent || sortedRequests.length > 0 || activeTab !== 'live') && (
       <div style={{

@@ -792,7 +792,10 @@ export default function FanLivePage() {
             color: '#e2e8f0',
             marginBottom: '1.25rem'
           }}>
-            {band.announcement_banner}
+            {(() => {
+              const m = band.announcement_banner.match(/^(?:[?\s\uFFFD]*Welcome!\s*Scan\s*(?:&|and)?\s*)(choose\b.*)$/i);
+              return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1) : band.announcement_banner;
+            })()}
           </div>
         )}
 

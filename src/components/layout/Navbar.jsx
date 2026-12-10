@@ -212,7 +212,8 @@ export default function Navbar() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
           {(user || isDemoMode) ? (
             <>
-              {/* Live Gig Event Status Button */}
+              {/* Live Gig Event Status Button (Performers only) */}
+              {!isVenue && (
               <button
                 onClick={handleEventAction}
                 className="btn btn-sm nav-event-status-btn"
@@ -245,6 +246,7 @@ export default function Navbar() {
                   {activeEvent ? 'Live Set Active' : 'Create Event'}
                 </span>
               </button>
+              )}
 
               {/* View Public Fan Page */}
               <Link
@@ -315,7 +317,8 @@ export default function Navbar() {
           flexDirection: 'column',
           gap: '0.5rem'
         }}>
-          {/* Mobile Event Action Button */}
+          {/* Mobile Event Action Button (Performers only) */}
+          {!isVenue && (
           <button
             onClick={() => {
               setMobileMenuOpen(false);
@@ -348,6 +351,7 @@ export default function Navbar() {
             }} />
             <span>{activeEvent ? `🟢 Live Event: ${activeEvent.title}` : '🔴 Create Live Event'}</span>
           </button>
+          )}
 
           {navLinks.map((link) => {
             const Icon = link.icon;
