@@ -153,6 +153,7 @@ export default function Dashboard() {
   const isVenue = profile?.profile_type === 'venue';
   const queueBandId = isVenue ? (profile?.active_performer_id || null) : effectiveBandId;
   const timerElapsed = useEventTimer(activeEvent?.started_at);
+  const [assignedVenueName, setAssignedVenueName] = useState('');
 
   // Sound chime synthesizer using Web Audio API
   const playChime = () => {
@@ -268,6 +269,19 @@ export default function Dashboard() {
   useEffect(() => {
     fetchRequests();
     fetchActiveEvent();
+    if (!isVenue && effectiveBandId) {
+      supabase
+        .from('profiles')
+        .select('band_name')
+        .eq('profile_type', 'venue')
+        .eq('active_performer_id', effectiveBandId)
+        .maybeSingle()
+        .then(({ data }) => {
+          setAssignedVenueName(data?.band_name || '');
+        });
+    } else {
+      setAssignedVenueName('');
+    }
 
     // Setup Supabase Realtime listener for requests (uses active performer's band_id for venues)
     const channel = queueBandId
@@ -845,7 +859,7 @@ export default function Dashboard() {
           <RefreshCw size={28} className="spin" style={{ marginBottom: '1rem' }} />
           <p>Connecting to live stage queue...</p>
         </div>
-      ) : (!activeEvent && activeTab === 'live') ? (
+      ) : (!isVenue && !activeEvent && activeTab === 'live') ? (
         <div className="glass-card" style={{ textAlign: 'center', padding: '3.5rem 1.5rem', marginBottom: '2rem' }}>
           <div style={{
             width: '64px',
@@ -1448,6 +1462,7 @@ export default function Dashboard() {
         isOpen={showStartEventModal}
         onClose={() => setShowStartEventModal(false)}
         onStart={handleStartEvent}
+        defaultVenue={assignedVenueName}
       />
 
       {/* Event Summary Modal */}

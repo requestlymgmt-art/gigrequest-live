@@ -1,15 +1,20 @@
 // src/components/events/StartEventModal.jsx
 // Modal for initiating a live gig session so fans can submit song requests
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Play, Sparkles, MapPin, X, Music, Radio } from 'lucide-react';
 
-export default function StartEventModal({ isOpen, onClose, onStart }) {
+export default function StartEventModal({ isOpen, onClose, onStart, defaultVenue = '' }) {
   const [title, setTitle] = useState(() => {
-    const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    return `Live Set — ${today}`;
+    return new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   });
-  const [venue, setVenue] = useState('');
+  const [venue, setVenue] = useState(defaultVenue || '');
   const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && defaultVenue) {
+      setVenue(defaultVenue);
+    }
+  }, [isOpen, defaultVenue]);
 
   if (!isOpen) return null;
 
