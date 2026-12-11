@@ -10,20 +10,47 @@ import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 
 let stripePromise = null;
-async function getStripe() {
-  if (stripePromise) return stripePromise;
+let cachedTurnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
+
+function getCheckoutDeviceId() {
+  if (typeof window === 'undefined') return '';
+  try {
+    const key = 'requestly_device_id';
+    let id = window.localStorage.getItem(key);
+    if (!id) {
+      id = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `dev_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+      window.localStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return '';
+  }
+}
+
+async function getStripeConfig() {
   let pk = STRIPE_LIVE_PUBLISHABLE_KEY;
-  if (!pk) {
+  if (!pk || !cachedTurnstileSiteKey) {
     try {
       const res = await fetch('/.netlify/functions/get-stripe-config');
       if (res.ok) {
         const data = await res.json();
-        pk = data.publishableKey;
+        if (!pk && data.publishableKey) pk = data.publishableKey;
+        if (!cachedTurnstileSiteKey && data.turnstileSiteKey) {
+          cachedTurnstileSiteKey = data.turnstileSiteKey;
+        }
       }
     } catch (e) {
       console.warn('Could not fetch stripe config:', e);
     }
   }
+  return { pk, turnstileSiteKey: cachedTurnstileSiteKey };
+}
+
+async function getStripe() {
+  if (stripePromise) return stripePromise;
+  const { pk } = await getStripeConfig();
   if (pk) {
     stripePromise = loadStripe(pk);
   }
@@ -54,6 +81,9 @@ export default function StripeEmbeddedCheckout({
 }) {
   const expressContainerRef = useRef(null);
   const cardContainerRef = useRef(null);
+  const turnstileContainerRef = useRef(null);
+  const turnstileWidgetIdRef = useRef(null);
+  const turnstileTokenRef = useRef('');
 
   const [loading, setLoading] = useState(true);
   const [stripeInstance, setStripeInstance] = useState(null);
@@ -63,6 +93,70 @@ export default function StripeEmbeddedCheckout({
   const [hasWallets, setHasWallets] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState(cachedTurnstileSiteKey);
+  const [turnstileToken, setTurnstileToken] = useState('');
+
+  // Load Turnstile widget when site key is configured
+  useEffect(() => {
+    let active = true;
+    getStripeConfig().then(({ turnstileSiteKey: key }) => {
+      if (active && key) setTurnstileSiteKey(key);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!turnstileSiteKey || loading || !turnstileContainerRef.current) return;
+    let cancelled = false;
+
+    const renderWidget = () => {
+      if (cancelled || !window.turnstile || !turnstileContainerRef.current) return;
+      if (turnstileWidgetIdRef.current !== null) return;
+      turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
+        sitekey: turnstileSiteKey,
+        theme: 'dark',
+        callback: (token) => {
+          turnstileTokenRef.current = token;
+          setTurnstileToken(token);
+        },
+        'expired-callback': () => {
+          turnstileTokenRef.current = '';
+          setTurnstileToken('');
+        },
+        'error-callback': () => {
+          turnstileTokenRef.current = '';
+          setTurnstileToken('');
+        },
+      });
+    };
+
+    if (window.turnstile) {
+      renderWidget();
+    } else {
+      const existingScript = document.querySelector('script[data-turnstile-script="true"]');
+      if (!existingScript) {
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.defer = true;
+        script.dataset.turnstileScript = 'true';
+        script.onload = renderWidget;
+        document.head.appendChild(script);
+      } else {
+        existingScript.addEventListener('load', renderWidget, { once: true });
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      if (window.turnstile && turnstileWidgetIdRef.current !== null) {
+        try {
+          window.turnstile.remove(turnstileWidgetIdRef.current);
+        } catch (_) {}
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, [turnstileSiteKey, loading]);
 
   // Refs for concurrency lock & intent reuse per modal action
   const isSubmittingRef = useRef(false);
@@ -276,6 +370,8 @@ export default function StripeEmbeddedCheckout({
                   isDirectTip: p.isDirectTip,
                   eventId: p.eventId || null,
                   idempotencyKey: p.idempotencyKey || undefined,
+                  deviceId: getCheckoutDeviceId(),
+                  turnstileToken: turnstileTokenRef.current || '',
                 }),
               });
 
@@ -530,6 +626,8 @@ export default function StripeEmbeddedCheckout({
             isDirectTip: p.isDirectTip,
             eventId: p.eventId || null,
             idempotencyKey: p.idempotencyKey || undefined,
+            deviceId: getCheckoutDeviceId(),
+            turnstileToken: turnstileTokenRef.current || '',
           }),
         });
 
@@ -672,6 +770,18 @@ export default function StripeEmbeddedCheckout({
         }}>
           <AlertCircle size={16} style={{ flexShrink: 0 }} />
           <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {/* 0. Cloudflare Turnstile Human Check (active when VITE_TURNSTILE_SITE_KEY / TURNSTILE_SITE_KEY is set) */}
+      {!loading && turnstileSiteKey && (
+        <div style={{ marginBottom: '0.85rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem' }}>
+          <div ref={turnstileContainerRef} />
+          {!turnstileToken && (
+            <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+              Complete security check above to unlock payment
+            </span>
+          )}
         </div>
       )}
 

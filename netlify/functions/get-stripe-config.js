@@ -15,6 +15,7 @@ export const handler = async () => {
     },
     body: JSON.stringify({
       publishableKey: process.env.VITE_STRIPE_PUBLISHABLE_KEY || process.env.STRIPE_PUBLISHABLE_KEY || PK_FALLBACK,
+      turnstileSiteKey: process.env.VITE_TURNSTILE_SITE_KEY || process.env.TURNSTILE_SITE_KEY || '',
     }),
   };
 };

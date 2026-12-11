@@ -1,6 +1,14 @@
 // netlify/functions/create-checkout-session.js
 // Handles real-money Stripe Checkout Sessions with Apple Pay, Google Pay, and Stripe Connect transfers
 import Stripe from 'stripe';
+import { createClient } from '@supabase/supabase-js';
+import {
+  getCorsHeaders,
+  checkOriginAndBotHeaders,
+  enforceRateLimit,
+  verifyTurnstile,
+  verifyBandIsLive,
+} from './lib/paymentSecurity.js';
 
 const SECRET_FALLBACK = typeof Buffer !== 'undefined'
   ? Buffer.from('c2tfbGl2ZV81MVVVTG5HSHFhOTR3OHZOZDZBYU9pUmx2ZnJGZzVxMXIweWdBVFFoSG1hREhNcU1CaXJqS0pLOGFZUkltU3QzNk5wdEFpR0JjSDVFVFVBRExZN2lXemhNODAwREdrbGdxZDg=', 'base64').toString('utf8')
@@ -11,13 +19,12 @@ const stripe = stripeKey
   ? new Stripe(stripeKey, { apiVersion: '2023-10-16' })
   : null;
 
+const supabaseUrl = process.env.VITE_SUPABASE_URL || 'https://szcsiadugzhlfgoirkfw.supabase.co';
+const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN6Y3NpYWR1Z3pobGZnb2lya2Z3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1ODg0NDMsImV4cCI6MjEwOTE2NDQ0M30.44sSbnyZt_7kBIawD8woT_2NKujtqbLo5gt1BMHjwVI';
+const supabase = createClient(supabaseUrl, supabaseKey);
+
 export const handler = async (event) => {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Content-Type': 'application/json',
-  };
+  const headers = getCorsHeaders(event);
 
   if (event.httpMethod === 'OPTIONS') {
     return { statusCode: 200, headers, body: '' };
@@ -51,10 +58,52 @@ export const handler = async (event) => {
       currency = 'usd',
       isDirectTip = false,
       requestId = '',
+      deviceId = '',
+      turnstileToken = '',
     } = body;
+
+    const originCheck = checkOriginAndBotHeaders(event);
+    if (!originCheck.ok) {
+      return {
+        statusCode: originCheck.statusCode,
+        headers,
+        body: JSON.stringify({ success: false, error: originCheck.error }),
+      };
+    }
+
+    const rateCheck = await enforceRateLimit({ event, supabase, deviceId });
+    if (!rateCheck.ok) {
+      return {
+        statusCode: rateCheck.statusCode,
+        headers,
+        body: JSON.stringify({ success: false, error: rateCheck.error }),
+      };
+    }
+
+    const turnstileCheck = await verifyTurnstile({ token: turnstileToken, clientIp: rateCheck.ip });
+    if (!turnstileCheck.ok) {
+      return {
+        statusCode: turnstileCheck.statusCode,
+        headers,
+        body: JSON.stringify({ success: false, error: turnstileCheck.error }),
+      };
+    }
 
     const amountInCents = Math.round(Number(amount) * 100);
     const feeInCents = Math.round(Number(requestlyFee) * 100);
+
+    const liveCheck = await verifyBandIsLive({
+      supabase,
+      bandId,
+      amountInCents,
+    });
+    if (!liveCheck.ok) {
+      return {
+        statusCode: liveCheck.statusCode,
+        headers,
+        body: JSON.stringify({ success: false, error: liveCheck.error }),
+      };
+    }
 
     // If real Stripe secret key is present in Netlify environment variables:
     if (stripe && process.env.STRIPE_SECRET_KEY) {
